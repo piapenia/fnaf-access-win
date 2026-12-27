@@ -917,7 +917,5 @@ int main(int argc, char** argv) {
     printLine("Telegram: https://t.me/blindaudiogamer");
     printLine("PayPal: https://paypal.me/blindaudiogamer");
     printLine("Mercado Pago: https://link.mercadopago.com.ar/piatecno");
-    printLine(tr("Presiona Enter para cerrar.", "Press Enter to close."));
-    readLineUtf16();
     return 0;
 }

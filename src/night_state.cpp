@@ -418,6 +418,12 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
     bool en = prefs_.english;
     int f = cur_.frame;
 
+    if (f != 3) {
+        callSubtitlesActive_ = false;
+        callStartMs_ = 0;
+        callCueIndex_ = 0;
+    }
+
     // Record death if we just left Frame 3 (office) into Frame 4 (died), 5 (freddy), or 15 (creepy end).
     if (prevFrame == 3 && (f == 4 || f == 5 || f == 15) && !pendingDeathLogged_) {
         std::string who = "UNKNOWN";
@@ -496,7 +502,8 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         tutorialSubPrompted5_ = false;
         prevGoldenOffice_ = cur_.goldenFreddyOffice;
         callMutedByUser_ = false;
-        callSubtitlesActive_ = (!bridge_ || !bridge_->isTutorial()) &&
+        callSubtitlesActive_ = cur_.callActive &&
+                               (!bridge_ || !bridge_->isTutorial()) &&
                                (cur_.nightNumber >= 1 && cur_.nightNumber <= 5);
         callStartMs_ = callSubtitlesActive_ ? nowMs : 0;
         callCueIndex_ = 0;
@@ -525,7 +532,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
             } else {
                 msg = (en ? "12 AM. Night " : "12 de la noche. Noche ") + std::to_string(cur_.nightNumber) + ".";
             }
-            if (cur_.nightNumber <= 5 || cur_.callActive) {
+            if (cur_.callActive) {
                 msg += en
                     ? (" Press " + muteKey + " to mute the call.")
                     : (" Pulsa " + muteKey + " para mutear la llamada.");
@@ -1682,6 +1689,14 @@ void NightController::handleAction(Action action, int64_t nowMs) {
             } else {
                 sayNight("call", en ? "Call hung up." : "Llamada colgada.", Priority::High, nowMs, true);
             }
+        } else if (callSubtitlesActive_) {
+            callMutedByUser_ = true;
+            callSubtitlesActive_ = false;
+            callStartMs_ = 0;
+            callCueIndex_ = 0;
+            sayNight("call",
+                     en ? "Call subtitles stopped." : "Subtítulos de la llamada detenidos.",
+                     Priority::High, nowMs, true);
         } else if (callMutedByUser_) {
             sayNight("call",
                      en ? "The call is already muted." : "La llamada ya está muteada.",

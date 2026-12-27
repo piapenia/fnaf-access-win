@@ -1573,14 +1573,43 @@ static int runSelfTest() {
         }
         bool neutralEsOk = badHit.empty();
 
+        // Retry after death with no active call (callActive == false): must NOT announce mute hint or play subtitles.
+        MockLiveBridge mockNoCall;
+        mockNoCall.snap.frame = 3;
+        mockNoCall.snap.nightNumber = 2;
+        mockNoCall.snap.callActive = false;
+        nc23.start(&mockNoCall, 3000, fa::LaunchIntent::Continue);
+        bool noCallHintOk = (nc23.lastAnnouncement().find("mutear la llamada") == std::string::npos);
+        nc23.tick(33000); // +30000ms, well past Night 2's 18700ms subtitle onset
+        bool noCallSubsOk = (nc23.lastAnnouncement().find("primera noche") == std::string::npos) &&
+                            (nc23.lastAnnouncement().find("Bonnie") == std::string::npos);
+        nc23.stop();
+
+        // Mute stops subtitles even after callActive turns false (40s mute button timeout).
+        MockLiveBridge mockTimeout;
+        mockTimeout.snap.frame = 3;
+        mockTimeout.snap.nightNumber = 1;
+        mockTimeout.snap.callActive = true;
+        nc23.start(&mockTimeout, 40000, fa::LaunchIntent::Continue);
+        mockTimeout.snap.callActive = false;
+        nc23.tick(81000); // +41000ms
+        nc23.handleAction(fa::Action::MuteCall, 81100);
+        bool muteAfterTimeoutOk = (nc23.lastAnnouncement().find("Subtítulos de la llamada detenidos.") != std::string::npos);
+        nc23.tick(110000); // +70000ms
+        bool noSubsAfterTimeoutMuteOk = (nc23.lastAnnouncement().find("Subtítulos de la llamada detenidos.") != std::string::npos);
+        nc23.stop();
+        dl23.clear();
+
         if (!targetMapOk || !frame8AnnOk || !noAccidentalNewGame || !confirmContinueOk ||
-            !spaceContinueOk || !escExitOk || !sixthRetryOk || !neutralEsOk) {
-            std::printf("[FAIL] Suite 23: map=%d f8=%d noNG=%d confC=%d spC=%d esc=%d n6=%d es=%d (%s)\n",
+            !spaceContinueOk || !escExitOk || !sixthRetryOk || !neutralEsOk ||
+            !noCallHintOk || !noCallSubsOk || !muteAfterTimeoutOk || !noSubsAfterTimeoutMuteOk) {
+            std::printf("[FAIL] Suite 23: map=%d f8=%d noNG=%d confC=%d spC=%d esc=%d n6=%d es=%d (%s) noCH=%d noCS=%d muteTO=%d noSubsTO=%d\n",
                         targetMapOk, frame8AnnOk, noAccidentalNewGame, confirmContinueOk,
-                        spaceContinueOk, escExitOk, sixthRetryOk, neutralEsOk, badHit.c_str());
+                        spaceContinueOk, escExitOk, sixthRetryOk, neutralEsOk, badHit.c_str(),
+                        noCallHintOk, noCallSubsOk, muteAfterTimeoutOk, noSubsAfterTimeoutMuteOk);
             failures++;
         } else {
-            std::printf("[PASS] Frame 1 death/progress safety & neutral Spanish verified (8/8 checks).\n");
+            std::printf("[PASS] Frame 1 death/progress safety, call subtitle guards & neutral Spanish verified (12/12 checks).\n");
         }
     }
 
