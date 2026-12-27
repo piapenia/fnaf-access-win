@@ -99,6 +99,8 @@ public:
 
     // Pure logical->target scaling helper (exposed for unit tests).
     static int scaleLogicalCoord(int logicalVal, int logicalSpan, int targetSpan);
+    // Maps LaunchIntent to FNAF 1 Frame 1 "option selected" counter value (0..3, or -1).
+    static int titleOptionTarget(LaunchIntent intent);
 
     // Diagnostic report for CLI --probe-game.
     std::string probeReport();
@@ -118,7 +120,7 @@ private:
     struct PendingInput {
         int lx = 640;
         int ly = 360;
-        int kind = 0; // 0=move, 1=click, 2=down, 3=up
+        int kind = 0; // 0=move, 1=click, 2=down, 3=up, 4=key down (lx=vk), 5=key up (lx=vk)
         int64_t atMs = 0;
     };
 
@@ -143,10 +145,12 @@ private:
     bool isGameProcessForeground() const;
     void ensureGameForeground();
     void postMouseEvent(int lx, int ly, int kind);
+    void postKeyEvent(uint32_t vk, bool down);
     void cancelPendingQueue();
     void scheduleMonitorSweep(int64_t baseMs, int dwellMs);
     void queueAction(int lx, int ly, int kind, int delayMs);
     void queueClick(int lx, int ly, int delayMs);
+    void queueKeyTap(uint32_t vk, int delayMs = 0);
     void suspendProcess(bool suspend);
 
     std::string logPath_;
@@ -183,6 +187,12 @@ private:
     int monitorRetries_ = 0;
     int64_t monitorCheckAtMs_ = 0;
     int64_t monitorCooldownUntilMs_ = 0;
+    bool hasDesiredTitleOption_ = false;
+    LaunchIntent desiredTitleIntent_ = LaunchIntent::None;
+    int desiredTitleTarget_ = -1;
+    int titleStepAttempts_ = 0;
+    int titleKeyMovesSent_ = 0;
+    int64_t titleStepNextMs_ = 0;
     int lastLoggedViewing_ = -1;
     int lastLoggedClientW_ = 0;
     int lastLoggedClientH_ = 0;

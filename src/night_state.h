@@ -158,6 +158,8 @@ private:
     void handleDoor(int side, int64_t nowMs);
     void handleLight(int side, bool on, int64_t nowMs);
     void requestMonitorState(bool open, int64_t nowMs);
+    LaunchIntent safeRetryIntentForFrame1() const;
+    std::string buildFrame1Prompt() const;
     void speakQuickNightControls(int64_t nowMs);
     std::string buildTacticalHint() const;
     std::string tutorialPromptForStep(int step, bool subPrompt = false) const;
@@ -201,6 +203,7 @@ private:
     bool contextLightHeld_ = false;
     int contextLightSide_ = 0;
     LaunchIntent pendingIntent_ = LaunchIntent::None;
+    LaunchIntent sessionIntent_ = LaunchIntent::None;
     bool everConnected_ = false;
     uint32_t activeHookPid_ = 0;
     int64_t nextRetryAttachMs_ = 0;

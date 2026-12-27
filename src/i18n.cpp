@@ -10,7 +10,7 @@ std::vector<std::string> I18nTexts::aboutGame(bool en) {
         "Every night a former employee calls you with advice. This Windows version includes optional Spanish and English subtitles for the calls (enabled by default in Options, Narration), and you can press T to repeat the latest caption or hear a summary.",
     };
     return {
-        "Conseguiste trabajo como guardia de seguridad nocturno en la pizzería Freddy Fazbear, un local familiar con personajes robóticos que cantan para los chicos durante el día.",
+        "Conseguiste trabajo como guardia de seguridad nocturno en la pizzería Freddy Fazbear, un local familiar con personajes robóticos que cantan para los niños durante el día.",
         "El problema es la noche: los animatrónicos quedan en modo libre y recorren el local. Si llegan a tu oficina y te encuentran, se acabó.",
         "Tu turno va de las 12 de la noche a las 6 de la mañana. Tienes que sobrevivir cinco noches, cada una más difícil que la anterior. Al completarlas se desbloquean una sexta noche y una noche personalizada.",
         "Cada noche recibes una llamada de un empleado anterior que te da consejos. Esta versión para Windows incluye subtítulos accesibles en español e inglés (activados por defecto en Opciones, Narración), y con la tecla T puedes repetir el último subtítulo o escuchar un resumen.",
@@ -67,7 +67,7 @@ std::vector<std::string> I18nTexts::controls(bool en, const KeyBindings& keys) {
         "Always check your headphones before starting a night: use Test Foxy alert in Options to verify left-ear stereo panning.",
     };
     return {
-        "Esta versión para Windows habla directo con NVDA (con soporte Braille y respaldo automático a SAPI), respetando tu voz y velocidad sin interferir con las teclas modificadoras de NVDA ni con Shift.",
+        "Esta versión para Windows se comunica directamente con NVDA (con soporte Braille y respaldo automático a SAPI), respetando tu voz y velocidad sin interferir con las teclas modificadoras de NVDA ni con Shift.",
         "Cada tecla de la noche se puede personalizar en Opciones, Configurar teclas.",
         "En menús, teclado: Flecha Arriba y Flecha Abajo (o W y S) recorren opciones, Flecha Izquierda y Flecha Derecha (o A y D) cambian valores, Enter o Espacio aceptan, Escape vuelve, R repite la opción actual y Control calla la voz.",
         "En menús, joystick (XInput): cruceta o palanca izquierda arriba y abajo recorren opciones, izquierda y derecha cambian valores, A acepta, B vuelve, Y repite la opción actual y X calla la voz.",
@@ -120,7 +120,7 @@ std::vector<std::string> I18nTexts::animatronicBonnie(bool en) {
         "If he gets into the office, the light and door on that side stop working and he attacks as soon as you lower the monitor.",
     };
     return {
-        "Cómo es: un conejo azul violáceo, alto y delgado, con orejas largas y paradas, un moño rojo al cuello y una guitarra roja. Sus ojos son grandes y su mandíbula se abre mostrando dientes.",
+        "Cómo es: un conejo azul violáceo, alto y delgado, con orejas largas y erguidas, un moño rojo al cuello y una guitarra roja. Sus ojos son grandes y su mandíbula se abre mostrando dientes.",
         "Bonnie toca la guitarra en la banda. Siempre viene por el lado izquierdo.",
         "Su recorrido pasa por el comedor, bastidores, el pasillo oeste, el armario de limpieza y la esquina del pasillo oeste, cámaras 1B, 5, 2A, 3 y 2B.",
         "Cuando está por entrar aparece en la puerta izquierda: lo descubres encendiendo la luz izquierda. En ese momento cierra la puerta izquierda y espera a que se vaya.",
@@ -156,13 +156,13 @@ std::vector<std::string> I18nTexts::animatronicFoxy(bool en) {
         "Tip: check camera 1C now and then to keep him still, and if the cove is empty, check 2A or close the left door.",
     };
     return {
-        "Cómo es: un zorro pirata rojo, flaco y muy deteriorado, con el traje roto que deja ver piernas y partes metálicas, un parche en el ojo, un garfio en una mano y un hocico largo lleno de dientes filosos.",
+        "Cómo es: un zorro pirata rojo, flaco y muy deteriorado, con el traje roto que deja ver piernas y partes metálicas, un parche en el ojo, un garfio en una mano y un hocico largo lleno de dientes afilados.",
         "Foxy vive detrás de las cortinas de Pirate Cove, cámara 1C.",
         "Mientras más tiempo pasas sin mirar las cámaras, más avanza: primero se asoma entre las cortinas, después sale, y por último deja la cueva vacía y corre hacia tu oficina.",
         "Cuando la cueva queda vacía, Foxy está en el pasillo oeste. Si lo miras en la cámara 2A, sale corriendo hacia tu puerta: se oyen sus pasos y suenan tres pitidos, y tienes 2,5 segundos para cerrar la puerta izquierda.",
         "Cuidado: si sale de la cueva y no lo miras en la cámara 2A, a los 25 segundos aparece directamente en tu puerta izquierda, sin correr, sin pasos y sin pitidos, igual que en el juego original.",
         "Si la puerta está cerrada, golpea y se vuelve, pero cada golpe te quita batería, y cada vez más. Si está abierta, ataca.",
-        "Consejo: revisa la cámara 1C cada tanto para mantenerlo quieto, y si la cueva está vacía, mira la 2A o cierra la puerta izquierda.",
+        "Consejo: revisa la cámara 1C de vez en cuando para mantenerlo quieto, y si la cueva está vacía, mira la 2A o cierra la puerta izquierda.",
     };
 }
 
@@ -189,7 +189,7 @@ std::vector<std::string> I18nTexts::soundsAndAlerts(bool en) {
         "The narrator never piles up messages: new information cuts old information, and important things interrupt less important ones. When Foxy runs, speech cuts immediately so you hear the steps and three left beeps.",
     };
     return {
-        "Pasos y tres pitidos seguidos: Foxy está corriendo hacia tu puerta izquierda. Ciérrala ya. Ojo: si no lo miraste en la cámara 2A puede llegar sin hacer ningún ruido.",
+        "Pasos y tres pitidos seguidos: Foxy está corriendo hacia tu puerta izquierda. Ciérrala ya. Cuidado: si no lo miraste en la cámara 2A puede llegar sin hacer ningún ruido.",
         "Una risa grave: Freddy se movió. Un golpeteo en la puerta izquierda: Foxy chocó contra la puerta cerrada.",
         "Ollas y ruidos: alguien está en la cocina, cámara 6. Se oyen más fuerte si estás mirando esa cámara.",
         "El sonido es estéreo, mejor con auriculares: cada puerta y cada luz suenan de su lado, los pasos de Foxy, sus golpes y los tres pitidos vienen de la izquierda, y la cocina un poco a la derecha.",

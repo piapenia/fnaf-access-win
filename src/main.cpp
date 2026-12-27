@@ -3,6 +3,7 @@
 #include "clickteam_bridge.h"
 #include "death_log.h"
 #include "game_bridge.h"
+#include "i18n.h"
 #include "input.h"
 #include "menu.h"
 #include "night_state.h"
@@ -1430,6 +1431,156 @@ static int runSelfTest() {
             failures++;
         } else {
             std::printf("[PASS] Stepped look, no auto-doors, mute-call hint, custom keybind swap & PauseMenu hook verified (16/16 checks).\n");
+        }
+    }
+
+    // Suite 23: Progress-loss prevention on Frame 1 after death + neutral Spanish checks.
+    {
+        bool targetMapOk =
+            (fa::ClickteamBridge::titleOptionTarget(fa::LaunchIntent::NewGame) == 0) &&
+            (fa::ClickteamBridge::titleOptionTarget(fa::LaunchIntent::Continue) == 1) &&
+            (fa::ClickteamBridge::titleOptionTarget(fa::LaunchIntent::SixthNight) == 2) &&
+            (fa::ClickteamBridge::titleOptionTarget(fa::LaunchIntent::CustomNight) == 3) &&
+            (fa::ClickteamBridge::titleOptionTarget(fa::LaunchIntent::None) == -1);
+
+        struct MockLiveBridge : public fa::INightBridge {
+            fa::NightSnapshot snap;
+            fa::LaunchIntent lastTitleIntent = fa::LaunchIntent::None;
+            int titleCalls = 0;
+            bool returnedToMenu = false;
+
+            const char* name() const override { return "MockLive"; }
+            bool isConnected() const override { return true; }
+            bool isPractice() const override { return false; }
+            bool readSnapshot(fa::NightSnapshot& out, int64_t) override { out = snap; return true; }
+            bool sendLook(int) override { return true; }
+            bool sendToggleDoor(int) override { return true; }
+            bool sendSetLight(int, bool) override { return true; }
+            bool sendSetMonitor(bool) override { return true; }
+            bool sendSelectCamera(int) override { return true; }
+            bool sendMuteCall() override { return true; }
+            bool sendHonkNose() override { return true; }
+            bool sendClickContinue() override { return true; }
+            bool sendTitleOption(fa::LaunchIntent intent) override {
+                lastTitleIntent = intent;
+                titleCalls++;
+                return true;
+            }
+            void setPaused(bool) override {}
+            void returnToMenu() override { returnedToMenu = true; }
+        };
+
+        fa::Prefs p23;
+        p23.cueVolume = 0.0f;
+        p23.vibration = false;
+        p23.english = false;
+        fa::SpeechManager sm23(nullptr);
+        fa::InputManager im23;
+        fa::DeathLog dl23("self_test_suite23_deaths.log");
+        dl23.clear();
+        bool exitedCb = false;
+        fa::NightController nc23(p23, sm23, im23, dl23, [&exitedCb]() { exitedCb = true; });
+        MockLiveBridge mock;
+        mock.snap.frame = 3;
+        mock.snap.nightNumber = 2;
+        nc23.start(&mock, 1000, fa::LaunchIntent::Continue);
+        // Simulate dying on Night 2: 3 -> 4 -> 8 -> 1
+        mock.snap.frame = 4;
+        nc23.tick(1100);
+        mock.snap.frame = 8;
+        nc23.tick(1200);
+        bool frame8AnnOk = !nc23.lastAnnouncement().empty() &&
+                           (nc23.lastAnnouncement().find("Fin del juego") != std::string::npos);
+        mock.snap.frame = 1;
+        nc23.tick(1300);
+
+        // Down Arrow / Look actions on Frame 1 must NEVER send NewGame or any title option!
+        nc23.handleAction(fa::Action::ToggleMonitor, 1400);
+        nc23.handleAction(fa::Action::LookLeft, 1450);
+        nc23.handleAction(fa::Action::LookRight, 1500);
+        nc23.handleAction(fa::Action::LookCenter, 1550);
+        bool noAccidentalNewGame = (mock.titleCalls == 0) && (mock.lastTitleIntent == fa::LaunchIntent::None);
+
+        // Confirm (Enter) and ContextDoor (Space) must send Continue (never NewGame).
+        nc23.handleAction(fa::Action::Confirm, 1600);
+        bool confirmContinueOk = (mock.titleCalls == 1) && (mock.lastTitleIntent == fa::LaunchIntent::Continue);
+        nc23.handleAction(fa::Action::ContextDoor, 1650);
+        bool spaceContinueOk = (mock.titleCalls == 2) && (mock.lastTitleIntent == fa::LaunchIntent::Continue);
+
+        // Back (Escape) on Frame 1 must call returnToMenu() and onExitToMenu callback.
+        nc23.handleAction(fa::Action::Back, 1700);
+        bool escExitOk = mock.returnedToMenu && exitedCb;
+
+        // Sixth night retry test: 3 -> 4 -> 8 -> 1, Confirm -> SixthNight.
+        MockLiveBridge mock6;
+        mock6.snap.frame = 3;
+        mock6.snap.nightNumber = 6;
+        nc23.start(&mock6, 2000, fa::LaunchIntent::SixthNight);
+        mock6.snap.frame = 4; nc23.tick(2100);
+        mock6.snap.frame = 8; nc23.tick(2200);
+        mock6.snap.frame = 1; nc23.tick(2300);
+        nc23.handleAction(fa::Action::Confirm, 2400);
+        bool sixthRetryOk = (mock6.titleCalls == 1) && (mock6.lastTitleIntent == fa::LaunchIntent::SixthNight);
+        nc23.stop();
+        dl23.clear();
+
+        // Neutral Spanish check across I18nTexts, DeathLog, and callSubtitlesForNight(1..5).
+        std::vector<std::string> esTexts;
+        auto appendVec = [&](const std::vector<std::string>& v) {
+            esTexts.insert(esTexts.end(), v.begin(), v.end());
+        };
+        fa::KeyBindings defKeys;
+        appendVec(fa::I18nTexts::aboutGame(false));
+        appendVec(fa::I18nTexts::howToPlay(false));
+        appendVec(fa::I18nTexts::controls(false, defKeys));
+        appendVec(fa::I18nTexts::menusHelp(false));
+        appendVec(fa::I18nTexts::animatronicFreddy(false));
+        appendVec(fa::I18nTexts::animatronicBonnie(false));
+        appendVec(fa::I18nTexts::animatronicChica(false));
+        appendVec(fa::I18nTexts::animatronicFoxy(false));
+        appendVec(fa::I18nTexts::animatronicGolden(false));
+        appendVec(fa::I18nTexts::soundsAndAlerts(false));
+        appendVec(fa::I18nTexts::tips(false));
+        appendVec(fa::I18nTexts::thanks(false));
+        appendVec(fa::I18nTexts::vgStudio(false));
+        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 0}, false));
+        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 1}, false));
+        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 2}, false));
+        esTexts.push_back(fa::DeathLog::cause({0, "BONNIE", 1, 1, 50, 0}, false));
+        esTexts.push_back(fa::DeathLog::cause({0, "CHICA", 1, 1, 50, 0}, false));
+        esTexts.push_back(fa::DeathLog::cause({0, "FREDDY", 3, 1, 50, 0}, false));
+        esTexts.push_back(fa::DeathLog::cause({0, "FREDDY_DARK", 3, 1, 0, 0}, false));
+        esTexts.push_back(fa::DeathLog::cause({0, "GOLDEN", 4, 1, 50, 0}, false));
+        for (int n = 1; n <= 5; ++n) {
+            for (const auto& cue : fa::callSubtitlesForNight(n)) {
+                esTexts.emplace_back(cue.es);
+            }
+        }
+        static const char* kForbiddenEs[] = {
+            " vos", "tenés", "podés", "querés", "mirás", "abrí ",
+            "elegí", "descargá", "apretás", "chicos", "cuarto chico",
+            "corrida", "cada tanto"
+        };
+        std::string badHit;
+        for (const auto& s : esTexts) {
+            for (const char* bad : kForbiddenEs) {
+                if (s.find(bad) != std::string::npos) {
+                    badHit = std::string(bad) + " in: " + s;
+                    break;
+                }
+            }
+            if (!badHit.empty()) break;
+        }
+        bool neutralEsOk = badHit.empty();
+
+        if (!targetMapOk || !frame8AnnOk || !noAccidentalNewGame || !confirmContinueOk ||
+            !spaceContinueOk || !escExitOk || !sixthRetryOk || !neutralEsOk) {
+            std::printf("[FAIL] Suite 23: map=%d f8=%d noNG=%d confC=%d spC=%d esc=%d n6=%d es=%d (%s)\n",
+                        targetMapOk, frame8AnnOk, noAccidentalNewGame, confirmContinueOk,
+                        spaceContinueOk, escExitOk, sixthRetryOk, neutralEsOk, badHit.c_str());
+            failures++;
+        } else {
+            std::printf("[PASS] Frame 1 death/progress safety & neutral Spanish verified (8/8 checks).\n");
         }
     }
 

@@ -1,13 +1,13 @@
 FNAF Access para Windows
 =========================
 
-Adaptación accesible de Five Nights at Freddy's (1) para Windows, hecha por Pía BlindAudioGamer para jugar con lector de pantalla, teclado o joystick.
+Adaptación accesible de Five Nights at Freddy's (1) para Windows, creada por Pía BlindAudioGamer para jugar con lector de pantalla, teclado o control XInput.
 
-En el juego sos el guardia del turno noche en Freddy Fazbear's Pizza. Tenés que aguantar desde las 12 AM hasta las 6 AM cuidando las dos puertas, las luces de los pasillos y las 11 cámaras sin quedarte sin batería.
+En el juego eres el guardia del turno nocturno en Freddy Fazbear's Pizza. Tienes que sobrevivir desde las 12 AM hasta las 6 AM cuidando las dos puertas, las luces de los pasillos y las 11 cámaras sin quedarte sin batería.
 
-Este paquete no trae los archivos originales del juego; necesitás tu propia copia de Five Nights at Freddy's (1) para Windows (Steam o portable).
+Este paquete no incluye archivos originales del juego; necesitas tu propia copia de Five Nights at Freddy's (1) para Windows (Steam o portable).
 
-Qué necesitás
+Qué necesitas
 -------------
 - Windows 10 u 11 de 64 bits.
 - Five Nights at Freddy's (1) para Windows.
@@ -16,12 +16,12 @@ Qué necesitás
 
 Instalación
 -----------
-1. Abrí FNAF_Access_Windows_Instalador.exe y elegí idioma (español o inglés).
-2. El instalador busca el juego solo en la misma carpeta o en Steam. Si usás una portable en otro lado, elegí el .exe con el explorador o pegá la ruta.
-3. Si Windows no deja escribir en la carpeta del juego (por ejemplo en Archivos de programa), te ofrece instalarlo en %LOCALAPPDATA%\FNAF_Access_Windows\ o reintentar como administrador.
-4. Al terminar puede crear un acceso directo en el Escritorio, abre este archivo y te pregunta si querés lanzar el mod.
+1. Abre FNAF_Access_Windows_Instalador.exe y elige el idioma (español o inglés).
+2. El instalador busca el juego automáticamente en la misma carpeta o en Steam. Si usas una versión portable en otra ubicación, elige el archivo .exe con el explorador o pega la ruta.
+3. Si Windows no permite escribir en la carpeta del juego (por ejemplo, en Archivos de programa), te ofrece instalarlo en %LOCALAPPDATA%\FNAF_Access_Windows\ o reintentar como administrador.
+4. Al terminar puede crear un acceso directo en el Escritorio, abre este archivo y te pregunta si quieres iniciar el mod.
 
-Si después movés el juego de carpeta, lo volvés a vincular desde Opciones -> Estado del juego -> Elegir ejecutable del juego manualmente (.exe).
+Si después mueves el juego de carpeta, puedes volver a vincularlo desde Opciones -> Estado del juego -> Elegir ejecutable del juego manualmente (.exe).
 
 Controles en menús
 ------------------
@@ -31,25 +31,25 @@ Teclado:
 - Enter o Espacio: aceptar.
 - Escape: volver.
 - R: repetir opción.
-- Control: callar la voz.
+- Control: silenciar la voz.
 - F1: ayuda y tutoriales.
 
-Joystick (XInput):
+Control (XInput):
 - Cruceta o palanca izquierda: moverse y cambiar valores.
-- A: aceptar | B: volver | Y: repetir | X: callar la voz.
+- A: aceptar | B: volver | Y: repetir | X: silenciar la voz.
 
 Controles durante la noche
 --------------------------
-No pisa las teclas de NVDA (Insert, Bloq Mayús), Shift ni Control. Todas las teclas de juego se pueden cambiar en Opciones -> Configurar teclas.
+No interfiere con las teclas de NVDA (Insert, Bloq Mayús), Shift ni Control. Todas las teclas de juego se pueden cambiar en Opciones -> Configurar teclas.
 
-Teclado por defecto:
+Teclado predeterminado:
 - Flecha Izquierda / Derecha: giran paso a paso pasando por el centro hacia cada puerta. En el monitor cambian de cámara.
 - Flecha Arriba: mira al centro. En el monitor repite la cámara actual.
 - Flecha Abajo: abre o cierra el monitor.
 - Espacio: abre o cierra la puerta que estás mirando.
-- F (mantener presionada): enciende la luz del lado que estás mirando mientras la apretás y la apaga al soltarla.
+- F (mantener presionada): enciende la luz del lado que estás mirando mientras la mantienes pulsada y la apaga al soltarla.
 - 1 al 9, 0 y guion (fila superior): cambian entre las cámaras 1A a 7 cuando el monitor ya está abierto.
-- M: mutea o cuelga la llamada (si la apretás antes de que aparezca el botón en el juego, queda en espera y la corta apenas sale).
+- M: mutea o cuelga la llamada (si la pulsas antes de que aparezca el botón en el juego, queda en espera y la corta apenas aparece).
 - T: lee la llamada completa de la noche actual.
 - G: consejo rápido según lo que esté pasando.
 - H: hora | B: batería y consumo | I: resumen completo.
@@ -59,22 +59,22 @@ Teclado por defecto:
 - F1: recordatorio rápido de teclas sin pausar.
 - P: pausa (también Escape si estás en la oficina). Dentro de pausa está Ayuda y tutoriales.
 - Escape: cierra el monitor si está abierto.
-- Control: calla la voz.
+- Control: silenciar la voz.
 
-Joystick (XInput):
+Control (XInput):
 - Cruceta izquierda/derecha o palanca izquierda: girar paso a paso o cambiar cámara.
-- A: puerta del lado que mirás.
-- X (mantener presionado): luz del lado que mirás (se apaga al soltar).
+- A: puerta del lado que miras.
+- X (mantener presionado): luz del lado que miras (se apaga al soltar).
 - Y: monitor | B: cerrar monitor o volver al centro.
 - Cruceta arriba: hora | Cruceta abajo: batería | Back/View: resumen.
 - R3: describir escena | L3: mutear llamada | Start: pausa.
 
 Detalles útiles
 ---------------
-- En el menú principal tenés un Tutorial guiado paso a paso (sin peligro de perder ni gasto de batería) y una Práctica de oficina con sonidos estéreo propios.
-- En Opciones podés cambiar voz (NVDA / SAPI), volumen de avisos, vibración, nivel de detalle, subtítulos, idioma (ES/EN), teclas y ver el historial de muertes con consejos.
-- Las llamadas de las noches 1 a 5 tienen subtítulos sincronizados con la voz (arrancan después de los tonos), se pausan con el juego y se activan o desactivan en Opciones -> Narración o desde pausa.
-- Al abrir el monitor anuncia directo la cámara actual sin decir "Monitor abierto", y si hay animatrónicos los nombra primero (por ejemplo: "Freddy, Bonnie y Chica en el escenario, cámara 1A").
+- En el menú principal tienes un Tutorial guiado paso a paso (sin peligro de perder ni gasto de batería) y una Práctica de oficina con sonidos estéreo propios.
+- En Opciones puedes cambiar voz (NVDA / SAPI), volumen de avisos, vibración, nivel de detalle, subtítulos, idioma (ES/EN), teclas y ver el historial de muertes con consejos.
+- Las llamadas de las noches 1 a 5 tienen subtítulos sincronizados con la voz (comienzan después de los tonos), se pausan con el juego y se activan o desactivan en Opciones -> Narración o desde pausa.
+- Al abrir el monitor anuncia directamente la cámara actual sin decir "Monitor abierto", y si hay animatrónicos los nombra primero (por ejemplo: "Freddy, Bonnie y Chica en el escenario, cámara 1A").
 
 Enlaces y créditos
 ------------------
@@ -91,4 +91,4 @@ Gracias a VG Studio por su trabajo de accesibilidad en la versión de Android, e
 - Correo: vgstudio.acces@gmail.com
 
 Five Nights at Freddy's es de Scott Cawthon (Clickteam Fusion).
-Si encontrás algún bug o querés dejar sugerencias, escribime por Telegram.
+Si encuentras algún error o quieres dejar sugerencias, escríbeme por Telegram.

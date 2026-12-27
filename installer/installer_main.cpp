@@ -391,7 +391,7 @@ static bool extractPayloadToDir(const std::wstring& installDir,
         if (err == ERROR_ACCESS_DENIED) outAccessDenied = true;
         outErr = english
             ? ("Could not create destination folder (error " + std::to_string(err) + ").")
-            : ("No se pudo crear la carpeta de destino (codigo " + std::to_string(err) + ").");
+            : ("No se pudo crear la carpeta de destino (código " + std::to_string(err) + ").");
         return false;
     }
 
@@ -410,7 +410,7 @@ static bool extractPayloadToDir(const std::wstring& installDir,
             if (err == ERROR_ACCESS_DENIED) outAccessDenied = true;
             outErr = english
                 ? ("Could not write " + wideToUtf8(entry.fileName) + " (error " + std::to_string(err) + ").")
-                : ("No se pudo escribir " + wideToUtf8(entry.fileName) + " (codigo " + std::to_string(err) + ").");
+                : ("No se pudo escribir " + wideToUtf8(entry.fileName) + " (código " + std::to_string(err) + ").");
             return false;
         }
     }
@@ -421,7 +421,7 @@ static bool extractPayloadToDir(const std::wstring& installDir,
             if (err == ERROR_ACCESS_DENIED) outAccessDenied = true;
             outErr = english
                 ? ("Could not save fnaf_access_win.ini (error " + std::to_string(err) + ").")
-                : ("No se pudo guardar fnaf_access_win.ini (codigo " + std::to_string(err) + ").");
+                : ("No se pudo guardar fnaf_access_win.ini (código " + std::to_string(err) + ").");
             return false;
         }
     }
@@ -806,7 +806,7 @@ int main(int argc, char** argv) {
         if (rExe.empty()) {
             printLine(tr("En esa carpeta no se encontró un único ejecutable del juego.",
                          "No unique game executable was found in that folder."));
-            if (!askYesNoDefaultYes(tr("¿Quieres instalar los archivos igual en esa carpeta? (S/N, Enter = Sí):",
+            if (!askYesNoDefaultYes(tr("¿Quieres instalar los archivos de todas formas en esa carpeta? (S/N, Enter = Sí):",
                                        "Do you still want to install the files in that folder? (Y/N, Enter = Yes):"))) {
                 continue;
             }
@@ -844,7 +844,7 @@ int main(int argc, char** argv) {
                 std::wstring selfExe = getSelfExePath();
                 HINSTANCE res = ShellExecuteW(nullptr, L"runas", selfExe.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                 if (reinterpret_cast<intptr_t>(res) > 32) {
-                    printLine(tr("Relanzando como Administrador...", "Relaunching as Administrator..."));
+                    printLine(tr("Reiniciando como Administrador...", "Relaunching as Administrator..."));
                     return 0;
                 }
                 printLine(tr("No se pudo abrir como Administrador.", "Could not launch as Administrator."));

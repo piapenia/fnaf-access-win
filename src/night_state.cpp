@@ -24,7 +24,7 @@ static const NightCamInfo kCameras[11] = {
       "Es la esquina del pasillo oeste, la parte más cercana a tu puerta izquierda. En la pared hay un póster de Freddy, Bonnie y Chica.",
       "It's the west hall corner, the part closest to your left door. There is a poster of Freddy, Bonnie and Chica on the wall." },
     { 33, "3",  "en el armario de limpieza", "in the supply closet",
-      "Es el armario de limpieza: un cuarto chico con estantes, una escoba, un trapeador y productos de limpieza. Está junto al pasillo oeste.",
+      "Es el armario de limpieza: un cuarto pequeño con estantes, una escoba, un trapeador y productos de limpieza. Está junto al pasillo oeste.",
       "It's the supply closet: a small room with shelves, a broom, a mop and cleaning supplies. It's next to the west hall." },
     { 4,  "4A", "en el pasillo este", "in the east hall",
       "Es el pasillo este: un pasillo largo con dibujos de niños y carteles en las paredes. Termina en tu puerta derecha.",
@@ -85,6 +85,7 @@ void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent in
     pendingDeathLogged_ = false;
     foxySilenceUntilMs_ = 0;
     pendingIntent_ = intent;
+    sessionIntent_ = intent;
     everConnected_ = false;
     activeHookPid_ = 0;
     nextRetryAttachMs_ = nowMs;
@@ -176,6 +177,7 @@ void NightController::stop() {
     paused_ = false;
     contextLightHeld_ = false;
     pendingIntent_ = LaunchIntent::None;
+    sessionIntent_ = LaunchIntent::None;
     everConnected_ = false;
     activeHookPid_ = 0;
     autoActionAtMs_ = 0;
@@ -464,9 +466,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
             autoActionAtMs_ = nowMs + 850;
             autoActionFrame_ = 1;
         } else {
-            msg = en
-                ? "Five Nights at Freddy's title screen. Press Enter or Space to Continue, Down arrow for New Game, or Escape to pause and return to FNAF Access."
-                : "Pantalla de título de Five Nights at Freddy's. Pulsa Enter o Espacio para Continuar, Flecha Abajo para Nueva partida, o Escape para volver al menú de FNAF Access.";
+            msg = buildFrame1Prompt();
         }
         break;
     case 2:
@@ -543,7 +543,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
             std::string kn = DeathLog::whoName(k, en);
             msg = en ? (kn + " got you! Game over.") : ("¡Te atrapó " + kn + "! Fin del juego.");
         } else {
-            msg = en ? "Game over. Back to the menu." : "Fin del juego. Volviendo al menú.";
+            msg = en ? "Game over." : "Fin del juego.";
         }
         break;
     }
@@ -558,10 +558,16 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         }
         msg = en ? "It's 6 AM! You survived the night." : "¡Son las 6 de la mañana! Sobreviviste la noche.";
         break;
+    case 8:
+        prio = Priority::Critical;
+        msg = en
+            ? "Game over. Press Enter or Space to continue, or wait a few seconds."
+            : "Fin del juego. Pulsa Enter o Espacio para continuar, o espera unos segundos.";
+        break;
     case 9:
         msg = en
             ? "Congratulations! You completed all five nights. You get your paycheck."
-            : "¡Felicitaciones! Completaste las cinco noches. Recibes tu cheque de pago.";
+            : "¡Felicidades! Completaste las cinco noches. Recibes tu cheque de pago.";
         break;
     case 10:
         msg = en
@@ -571,7 +577,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
     case 11:
         msg = en
             ? "Congratulations! You completed the sixth night. You get an overtime paycheck."
-            : "¡Felicitaciones! Completaste la sexta noche. Recibes un cheque por las horas extra.";
+            : "¡Felicidades! Completaste la sexta noche. Recibes un cheque por las horas extra.";
         break;
     case 12:
         msg = en
@@ -1409,7 +1415,7 @@ std::string NightController::tutorialPromptForStep(int step, bool subPrompt) con
         }
         return en
             ? ("Step 4 of 6. Awesome, Bonnie left! Never keep a door closed longer than needed because it drains power fast. Press " + doorK + " to open the left door again.")
-            : ("Paso 4 de 6. ¡Excelente, Bonnie se fue! Nunca dejes una puerta cerrada de más porque consume mucha batería. Pulsa " + doorK + " para abrir de nuevo la puerta izquierda.");
+            : ("Paso 4 de 6. ¡Excelente, Bonnie se fue! Nunca dejes una puerta cerrada más tiempo del necesario porque consume mucha batería. Pulsa " + doorK + " para abrir de nuevo la puerta izquierda.");
     case 4:
         if (subPrompt) {
             return en
@@ -1422,11 +1428,11 @@ std::string NightController::tutorialPromptForStep(int step, bool subPrompt) con
     case 5:
         return en
             ? ("Step 6 of 6. You are viewing Pirate Cove, camera 1C. Checking this camera occasionally slows Foxy down, while keeping the monitor closed saves power. Now close the monitor with " + monK + ". Next you will hear 3 beeps on the left: that means Foxy is running! Look at the LEFT door with " + leftK + " and close it immediately with " + doorK + ".")
-            : ("Paso 6 de 6. Estás en Pirate Cove, cámara 1C. Revisar esta cámara cada tanto frena a Foxy, y mantener el monitor cerrado ahorra batería. Ahora cierra el monitor con " + monK + ". En cuanto lo cierres escucharás 3 pitidos a la izquierda: eso avisa que Foxy viene corriendo. Mira hacia la puerta IZQUIERDA con " + leftK + " y ciérrala enseguida con " + doorK + ".");
+            : ("Paso 6 de 6. Estás en Pirate Cove, cámara 1C. Revisar esta cámara de vez en cuando frena a Foxy, y mantener el monitor cerrado ahorra batería. Ahora cierra el monitor con " + monK + ". En cuanto lo cierres escucharás 3 pitidos a la izquierda: eso avisa que Foxy viene corriendo. Mira hacia la puerta IZQUIERDA con " + leftK + " y ciérrala enseguida con " + doorK + ".");
     default:
         return en
             ? ("Congratulations! You completed the guided tutorial. You now know how to look at both doors, check lights, save power by reopening doors, check Foxy on camera 1C, and block Foxy's rush. Press Escape or " + pauseK + " to return to the main menu, and remember you can press " + hintK + " for a tactical hint in any real night.")
-            : ("¡Felicitaciones! Completaste el tutorial guiado. Ya sabes mirar las puertas, usar las luces, ahorrar batería abriendo puertas vacías, revisar a Foxy en la cámara 1C y frenar su corrida. Pulsa Escape o " + pauseK + " para volver al menú principal, y recuerda que en cualquier noche real puedes pulsar " + hintK + " para pedir un consejo táctico.");
+            : ("¡Felicidades! Completaste el tutorial guiado. Ya sabes mirar las puertas, usar las luces, ahorrar batería abriendo puertas vacías, revisar a Foxy en la cámara 1C y frenar su carrera. Pulsa Escape o " + pauseK + " para volver al menú principal, y recuerda que en cualquier noche real puedes pulsar " + hintK + " para pedir un consejo táctico.");
     }
 }
 
@@ -1525,6 +1531,35 @@ void NightController::handleLight(int side, bool on, int64_t nowMs) {
     bridge_->sendSetLight(side, on);
 }
 
+LaunchIntent NightController::safeRetryIntentForFrame1() const {
+    if (sessionIntent_ == LaunchIntent::SixthNight) return LaunchIntent::SixthNight;
+    if (sessionIntent_ == LaunchIntent::CustomNight) return LaunchIntent::CustomNight;
+    return LaunchIntent::Continue;
+}
+
+std::string NightController::buildFrame1Prompt() const {
+    bool en = prefs_.english;
+    if (sessionIntent_ == LaunchIntent::SixthNight) {
+        return en
+            ? "Title screen. Press Enter or Space to retry the sixth night, or Escape to return to the FNAF Access main menu."
+            : "Pantalla de título. Pulsa Enter o Espacio para reintentar la sexta noche, o Escape para volver al menú principal de FNAF Access.";
+    }
+    if (sessionIntent_ == LaunchIntent::CustomNight) {
+        return en
+            ? "Title screen. Press Enter or Space to open Custom Night again, or Escape to return to the FNAF Access main menu."
+            : "Pantalla de título. Pulsa Enter o Espacio para volver a la noche personalizada, o Escape para volver al menú principal de FNAF Access.";
+    }
+    SaveProgress sp = readFnafSaveFile();
+    if (sp.exists) {
+        return en
+            ? ("Title screen. Saved progress: night " + std::to_string(sp.level) + ". Press Enter or Space to continue night " + std::to_string(sp.level) + ", or Escape to return to the FNAF Access main menu.")
+            : ("Pantalla de título. Progreso guardado: noche " + std::to_string(sp.level) + ". Pulsa Enter o Espacio para continuar en la noche " + std::to_string(sp.level) + ", o Escape para volver al menú principal de FNAF Access.");
+    }
+    return en
+        ? "Title screen. Press Enter or Space to continue your saved game, or Escape to return to the FNAF Access main menu."
+        : "Pantalla de título. Pulsa Enter o Espacio para continuar tu partida guardada, o Escape para volver al menú principal de FNAF Access.";
+}
+
 void NightController::handleAction(Action action, int64_t nowMs) {
     if (!bridge_) return;
     bool en = prefs_.english;
@@ -1538,6 +1573,13 @@ void NightController::handleAction(Action action, int64_t nowMs) {
     if (cur_.frame != 3) {
         if (action == Action::Help) {
             speakQuickNightControls(nowMs);
+            return;
+        }
+        if (action == Action::Back && cur_.frame == 1 && !bridge_->isPractice()) {
+            auto exitCb = onExitToMenu_;
+            bridge_->returnToMenu();
+            stop();
+            if (exitCb) exitCb();
             return;
         }
         if (action == Action::Pause || action == Action::Back) {
@@ -1557,11 +1599,20 @@ void NightController::handleAction(Action action, int64_t nowMs) {
             if (action == Action::ContextDoor || action == Action::Confirm) {
                 pendingIntent_ = LaunchIntent::None;
                 autoActionAtMs_ = 0;
-                bridge_->sendTitleOption(LaunchIntent::Continue);
-            } else if (action == Action::ToggleMonitor) {
-                pendingIntent_ = LaunchIntent::None;
-                autoActionAtMs_ = 0;
-                bridge_->sendTitleOption(LaunchIntent::NewGame);
+                LaunchIntent retry = safeRetryIntentForFrame1();
+                bridge_->sendTitleOption(retry);
+                if (retry == LaunchIntent::SixthNight) {
+                    sayNight("frame", en ? "Starting the sixth night..." : "Iniciando la sexta noche...", Priority::High, nowMs, true);
+                } else if (retry == LaunchIntent::CustomNight) {
+                    sayNight("frame", en ? "Opening Custom Night..." : "Abriendo la noche personalizada...", Priority::High, nowMs, true);
+                } else {
+                    sayNight("frame", en ? "Continuing your saved game..." : "Continuando tu partida guardada...", Priority::High, nowMs, true);
+                }
+            } else if (action == Action::ToggleMonitor ||
+                       action == Action::LookLeft ||
+                       action == Action::LookRight ||
+                       action == Action::LookCenter) {
+                sayNight("frame", buildFrame1Prompt(), Priority::High, nowMs, true);
             }
             return;
         }

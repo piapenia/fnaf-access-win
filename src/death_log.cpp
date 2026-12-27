@@ -124,7 +124,7 @@ std::string DeathLog::cause(const DeathEntry& entry, bool en) {
         if (entry.flags & 2) {
             return en
                 ? "Foxy left Pirate Cove and you didn't look at him on camera 2A: after 25 seconds he went straight to the left door, without running or footsteps. When the cove on 1C is empty, check 2A to make him run, or close the left door."
-                : "Foxy salió de Pirate Cove y no lo miraste en la cámara 2A: a los 25 segundos llegó directo a la puerta izquierda, sin correr y sin pasos. Cuando la cueva de la 1C esté vacía, mira la 2A para hacerlo correr, o cierra la puerta izquierda.";
+                : "Foxy salió de Pirate Cove y no lo miraste en la cámara 2A: a los 25 segundos llegó directamente a la puerta izquierda, sin correr y sin pasos. Cuando la cueva de la 1C esté vacía, mira la 2A para hacerlo correr, o cierra la puerta izquierda.";
         }
         if (entry.flags & 1) {
             return en
@@ -133,17 +133,17 @@ std::string DeathLog::cause(const DeathEntry& entry, bool en) {
         }
         return en
             ? "Foxy ran into the left door and it was open. When you hear his steps or the three beeps, close the left door. Checking camera 1C now and then slows him down."
-            : "Foxy llegó corriendo a la puerta izquierda y estaba abierta. Al oír sus pasos o los tres pitidos, cierra la puerta izquierda. Mirar la cámara 1C cada tanto lo frena.";
+            : "Foxy llegó corriendo a la puerta izquierda y estaba abierta. Al oír sus pasos o los tres pitidos, cierra la puerta izquierda. Mirar la cámara 1C de vez en cuando lo frena.";
     }
     if (entry.who == "BONNIE") {
         return en
             ? "Bonnie got in through the left door while you were on the cameras with that door open. Check the left light often and close the door if he is there."
-            : "Bonnie entró por la puerta izquierda mientras mirabas las cámaras con esa puerta abierta. Revisa la luz izquierda seguido y ciérrala si está en la puerta.";
+            : "Bonnie entró por la puerta izquierda mientras mirabas las cámaras con esa puerta abierta. Revisa la luz izquierda con frecuencia y ciérrala si está en la puerta.";
     }
     if (entry.who == "CHICA") {
         return en
             ? "Chica got in through the right door while you were on the cameras with that door open. Check the right light often and close the door if she is at the window."
-            : "Chica entró por la puerta derecha mientras mirabas las cámaras con esa puerta abierta. Revisa la luz derecha seguido y ciérrala si está en la ventana.";
+            : "Chica entró por la puerta derecha mientras mirabas las cámaras con esa puerta abierta. Revisa la luz derecha con frecuencia y ciérrala si está en la ventana.";
     }
     if (entry.who == "FREDDY") {
         return en

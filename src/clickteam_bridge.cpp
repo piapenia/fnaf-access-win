@@ -147,7 +147,7 @@ static bool isKnownFnafName(const std::string& s) {
         "cam 1A", "cam 1B", "cam 1C", "cam 2A", "cam 2B", "cam 3 closet",
         "cam 4A", "cam 4B", "cam 5", "cam 6 kitchen", "cam 7 bathrooms",
         "freddy AI", "bonie AI", "chica AI", "foxy AI",
-        "new game", "continue", "continue word", "6th night", "custom night", "warning", "newspaper",
+        "new game", "continue", "continue word", "6th night", "custom night", "option selected", "warning", "newspaper",
         "fan", "left button", "right button", "monitor", "static", "office", "freddy",
         "flip up", "flip down", "flip panel",
     };
@@ -320,6 +320,12 @@ bool ClickteamBridge::attach() {
     monitorRetries_ = 0;
     monitorCheckAtMs_ = 0;
     monitorCooldownUntilMs_ = 0;
+    hasDesiredTitleOption_ = false;
+    desiredTitleIntent_ = LaunchIntent::None;
+    desiredTitleTarget_ = -1;
+    titleStepAttempts_ = 0;
+    titleKeyMovesSent_ = 0;
+    titleStepNextMs_ = 0;
     lastLoggedViewing_ = -1;
     lastLoggedClientW_ = 0;
     lastLoggedClientH_ = 0;
@@ -376,6 +382,12 @@ void ClickteamBridge::detach() {
     monitorRetries_ = 0;
     monitorCheckAtMs_ = 0;
     monitorCooldownUntilMs_ = 0;
+    hasDesiredTitleOption_ = false;
+    desiredTitleIntent_ = LaunchIntent::None;
+    desiredTitleTarget_ = -1;
+    titleStepAttempts_ = 0;
+    titleKeyMovesSent_ = 0;
+    titleStepNextMs_ = 0;
     lastLoggedViewing_ = -1;
     lastLoggedClientW_ = 0;
     lastLoggedClientH_ = 0;
@@ -737,6 +749,12 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
         monitorRetries_ = 0;
         monitorCheckAtMs_ = 0;
         monitorCooldownUntilMs_ = 0;
+        hasDesiredTitleOption_ = false;
+        desiredTitleIntent_ = LaunchIntent::None;
+        desiredTitleTarget_ = -1;
+        titleStepAttempts_ = 0;
+        titleKeyMovesSent_ = 0;
+        titleStepNextMs_ = 0;
         lastLoggedViewing_ = -1;
         char fbuf[160];
         std::snprintf(fbuf, sizeof(fbuf), "frame change: frame=%d pApp=0x%08X hwnd=0x%p mapped=%zu",
@@ -825,6 +843,75 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
 
     if (curFrame == 1) {
         out.starsCount = (isVis("star 1") ? 1 : 0) + (isVis("star 2") ? 1 : 0) + (isVis("star 3") ? 1 : 0);
+        if (hasDesiredTitleOption_ && nowMs >= titleStepNextMs_) {
+            int curOpt = getCounter("option selected", -1);
+            titleStepAttempts_++;
+            char tbuf[192];
+            std::snprintf(tbuf, sizeof(tbuf),
+                          "titleOption step: intent=%d target=%d curOpt=%d attempt=%d",
+                          static_cast<int>(desiredTitleIntent_), desiredTitleTarget_,
+                          curOpt, titleStepAttempts_);
+            logLine(tbuf);
+
+            auto targetY = [](LaunchIntent intent) -> int {
+                switch (intent) {
+                case LaunchIntent::NewGame:     return 420;
+                case LaunchIntent::Continue:    return 492;
+                case LaunchIntent::SixthNight:  return 571;
+                case LaunchIntent::CustomNight: return 639;
+                default:                        return 492;
+                }
+            };
+
+            if (titleStepAttempts_ > 18) {
+                logLine("titleOption aborted: max attempts reached");
+                hasDesiredTitleOption_ = false;
+            } else if (curOpt < 0) {
+                if (titleStepAttempts_ < 10) {
+                    titleStepNextMs_ = nowMs + 120;
+                } else {
+                    ensureGameForeground();
+                    int ly = targetY(desiredTitleIntent_);
+                    int64_t baseMs = std::max<int64_t>(lastTickMs_, lastClickEndMs_ + 40);
+                    inputQueue_.push_back(PendingInput{ 225, ly, 0, baseMs });
+                    queueClick(225, ly, 60);
+                    titleStepNextMs_ = nowMs + 400;
+                }
+            } else if (curOpt < desiredTitleTarget_) {
+                ensureGameForeground();
+                if (titleKeyMovesSent_ < 4) {
+                    queueKeyTap(VK_DOWN, 0);
+                    titleKeyMovesSent_++;
+                } else {
+                    int ly = targetY(desiredTitleIntent_);
+                    int64_t baseMs = lastTickMs_;
+                    inputQueue_.push_back(PendingInput{ 195, ly, 0, baseMs });
+                    inputQueue_.push_back(PendingInput{ 235, ly, 0, baseMs + 30 });
+                    inputQueue_.push_back(PendingInput{ 275, ly, 0, baseMs + 60 });
+                    inputQueue_.push_back(PendingInput{ 315, ly, 0, baseMs + 90 });
+                }
+                titleStepNextMs_ = nowMs + 160;
+            } else if (curOpt > desiredTitleTarget_) {
+                ensureGameForeground();
+                if (titleKeyMovesSent_ < 4) {
+                    queueKeyTap(VK_UP, 0);
+                    titleKeyMovesSent_++;
+                } else {
+                    int ly = targetY(desiredTitleIntent_);
+                    int64_t baseMs = lastTickMs_;
+                    inputQueue_.push_back(PendingInput{ 195, ly, 0, baseMs });
+                    inputQueue_.push_back(PendingInput{ 235, ly, 0, baseMs + 30 });
+                    inputQueue_.push_back(PendingInput{ 275, ly, 0, baseMs + 60 });
+                    inputQueue_.push_back(PendingInput{ 315, ly, 0, baseMs + 90 });
+                }
+                titleStepNextMs_ = nowMs + 160;
+            } else {
+                // Verified match: only send Enter when "option selected" equals desiredTitleTarget_.
+                ensureGameForeground();
+                queueKeyTap(VK_RETURN, 0);
+                titleStepNextMs_ = nowMs + 450;
+            }
+        }
     } else if (curFrame == 2) {
         out.nightNumber = getCounter("night number", out.nightNumber);
     } else if (curFrame == 3) {
@@ -1036,6 +1123,16 @@ int ClickteamBridge::scaleLogicalCoord(int logicalVal, int logicalSpan, int targ
     return static_cast<int>(static_cast<double>(logicalVal) * targetSpan / logicalSpan + 0.5);
 }
 
+int ClickteamBridge::titleOptionTarget(LaunchIntent intent) {
+    switch (intent) {
+    case LaunchIntent::NewGame:     return 0;
+    case LaunchIntent::Continue:    return 1;
+    case LaunchIntent::SixthNight:  return 2;
+    case LaunchIntent::CustomNight: return 3;
+    default:                        return -1;
+    }
+}
+
 bool ClickteamBridge::logicalToTargetCoords(int lx, int ly, int& outClientX, int& outClientY,
                                             int& outScreenX, int& outScreenY) const {
     if (!hwnd_) return false;
@@ -1102,6 +1199,29 @@ void ClickteamBridge::postMouseEvent(int lx, int ly, int kind) {
     }
 }
 
+void ClickteamBridge::postKeyEvent(uint32_t vk, bool down) {
+    if (!hwnd_ || !IsWindow(static_cast<HWND>(hwnd_))) return;
+    if (IsIconic(static_cast<HWND>(hwnd_))) return;
+    INPUT inp{};
+    inp.type = INPUT_KEYBOARD;
+    inp.ki.wVk = static_cast<WORD>(vk);
+    inp.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+    DWORD flags = 0;
+    if (vk == VK_UP || vk == VK_DOWN || vk == VK_LEFT || vk == VK_RIGHT) {
+        flags |= KEYEVENTF_EXTENDEDKEY;
+    }
+    if (!down) {
+        flags |= KEYEVENTF_KEYUP;
+    }
+    inp.ki.dwFlags = flags;
+    SendInput(1, &inp, sizeof(INPUT));
+}
+
+void ClickteamBridge::queueKeyTap(uint32_t vk, int delayMs) {
+    inputQueue_.push_back(PendingInput{ static_cast<int>(vk), 0, 4, lastTickMs_ + delayMs });
+    inputQueue_.push_back(PendingInput{ static_cast<int>(vk), 0, 5, lastTickMs_ + delayMs + 40 });
+}
+
 void ClickteamBridge::cancelPendingQueue() {
     if (mouseButtonDown_) {
         postMouseEvent(640, kSafePanY, 3);
@@ -1140,7 +1260,13 @@ void ClickteamBridge::tick(int64_t nowMs) {
     std::vector<PendingInput> remaining;
     for (const auto& ev : inputQueue_) {
         if (nowMs >= ev.atMs) {
-            postMouseEvent(ev.lx, ev.ly, ev.kind);
+            if (ev.kind == 4) {
+                postKeyEvent(static_cast<uint32_t>(ev.lx), true);
+            } else if (ev.kind == 5) {
+                postKeyEvent(static_cast<uint32_t>(ev.lx), false);
+            } else {
+                postMouseEvent(ev.lx, ev.ly, ev.kind);
+            }
         } else {
             remaining.push_back(ev);
         }
@@ -1375,38 +1501,33 @@ bool ClickteamBridge::sendHonkNose() {
 
 bool ClickteamBridge::sendClickContinue() {
     if (!isConnected()) return false;
+    ensureGameForeground();
     queueClick(640, 360, 0);
     return true;
 }
 
 bool ClickteamBridge::sendTitleOption(LaunchIntent intent) {
     if (!isConnected()) return false;
-    const char* objName = nullptr;
-    int lx = 275;
-    int ly = 420;
-    switch (intent) {
-    case LaunchIntent::NewGame:     objName = "new game";      lx = 275; ly = 420; break;
-    case LaunchIntent::Continue:    objName = "continue word"; lx = 275; ly = 492; break;
-    case LaunchIntent::SixthNight:  objName = "6th night";     lx = 285; ly = 571; break;
-    case LaunchIntent::CustomNight: objName = "custom night";  lx = 324; ly = 639; break;
-    default: return false;
-    }
-    if (objName) {
-        auto it = lastObjects_.find(objName);
-        if (it != lastObjects_.end() && it->second.x > 0 && it->second.y > 0) {
-            lx = std::clamp(it->second.x, 10, 1270);
-            ly = std::clamp(it->second.y, 10, 710);
-        }
-    }
+    int target = titleOptionTarget(intent);
+    if (target < 0) return false;
+    ensureGameForeground();
+    cancelPendingQueue();
+    hasDesiredTitleOption_ = true;
+    desiredTitleIntent_ = intent;
+    desiredTitleTarget_ = target;
+    titleStepAttempts_ = 0;
+    titleKeyMovesSent_ = 0;
+    titleStepNextMs_ = lastTickMs_;
     char buf[160];
-    std::snprintf(buf, sizeof(buf), "sendTitleOption: intent=%d click=(%d,%d)", static_cast<int>(intent), lx, ly);
+    std::snprintf(buf, sizeof(buf), "sendTitleOption: armed intent=%d target=%d",
+                  static_cast<int>(intent), target);
     logLine(buf);
-    queueClick(lx, ly, 0);
     return true;
 }
 
 bool ClickteamBridge::sendCustomNightStart() {
     if (!isConnected()) return false;
+    ensureGameForeground();
     logLine("sendCustomNightStart: click=(1140,650)");
     queueClick(1140, 650, 0);
     return true;
