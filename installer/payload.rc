@@ -1,0 +1,5 @@
+101 RCDATA "../build/fnaf_access_win.exe"
+102 RCDATA "../build/nvdaControllerClient64.dll"
+103 RCDATA "../build/tolk.dll"
+104 RCDATA "../dist/LEEME.txt"
+105 RCDATA "../dist/README_EN.txt"
