@@ -8,3 +8,9 @@ dist/*.zip
 *.o
 *.log
 *.ini
+
+.venv-installer/
+build_pyinstaller/
+*.spec
+__pycache__/
+*.pyc
