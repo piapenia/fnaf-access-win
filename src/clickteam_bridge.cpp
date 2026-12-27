@@ -756,6 +756,16 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
         titleKeyMovesSent_ = 0;
         titleStepNextMs_ = 0;
         lastLoggedViewing_ = -1;
+        centeringActive_ = false;
+        cancelPendingQueue();
+        if (curFrame == 3) {
+            int keepNight = lastGood_.nightNumber;
+            int keepStars = lastGood_.starsCount;
+            lastGood_ = NightSnapshot{};
+            lastGood_.nightNumber = keepNight;
+            lastGood_.starsCount = keepStars;
+            lastGood_.frame = 3;
+        }
         char fbuf[160];
         std::snprintf(fbuf, sizeof(fbuf), "frame change: frame=%d pApp=0x%08X hwnd=0x%p mapped=%zu",
                       curFrame, pApp, hwnd_, lastObjects_.size());

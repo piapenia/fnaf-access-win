@@ -86,6 +86,7 @@ void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent in
     foxySilenceUntilMs_ = 0;
     pendingIntent_ = intent;
     sessionIntent_ = intent;
+    lastEndedFrame_ = -1;
     everConnected_ = false;
     activeHookPid_ = 0;
     nextRetryAttachMs_ = nowMs;
@@ -178,6 +179,7 @@ void NightController::stop() {
     contextLightHeld_ = false;
     pendingIntent_ = LaunchIntent::None;
     sessionIntent_ = LaunchIntent::None;
+    lastEndedFrame_ = -1;
     everConnected_ = false;
     activeHookPid_ = 0;
     autoActionAtMs_ = 0;
@@ -422,6 +424,11 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         callSubtitlesActive_ = false;
         callStartMs_ = 0;
         callCueIndex_ = 0;
+        contextLightHeld_ = false;
+        contextLightSide_ = 0;
+    }
+    if (f == 4 || f == 5 || f == 8 || f == 9 || f == 11 || f == 13 || f == 15) {
+        lastEndedFrame_ = f;
     }
 
     // Record death if we just left Frame 3 (office) into Frame 4 (died), 5 (freddy), or 15 (creepy end).
@@ -432,7 +439,12 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         else if (f == 15) who = "GOLDEN";
         else if (!cur_.killer.empty()) who = cur_.killer;
         else if (!lastKiller_.empty()) who = lastKiller_;
+        else if (prevPowerDown_) who = "FREDDY_DARK";
+        else if (cur_.nightNumber >= 3) who = "FREDDY";
 
+        if (lastKiller_.empty() && who != "UNKNOWN") {
+            lastKiller_ = who;
+        }
         if (who == "FOXY") {
             flags = lastFoxyFlags_ | cur_.foxyFlags;
         }
@@ -480,6 +492,12 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         break;
     case 3:
         pendingDeathLogged_ = false;
+        pendingIntent_ = LaunchIntent::None;
+        autoActionAtMs_ = 0;
+        autoActionFrame_ = -1;
+        lastEndedFrame_ = -1;
+        contextLightHeld_ = false;
+        contextLightSide_ = 0;
         lastKiller_.clear();
         lastFoxyFlags_ = 0;
         foxySilenceUntilMs_ = 0;
@@ -568,8 +586,8 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
     case 8:
         prio = Priority::Critical;
         msg = en
-            ? "Game over. Press Enter or Space to continue, or wait a few seconds."
-            : "Fin del juego. Pulsa Enter o Espacio para continuar, o espera unos segundos.";
+            ? "Game over. Returning to the title screen in a few seconds. Press Escape if you want to return to the FNAF Access main menu."
+            : "Fin del juego. Volviendo a la pantalla de título en unos segundos. Pulsa Escape si quieres volver al menú principal de FNAF Access.";
         break;
     case 9:
         msg = en
@@ -874,8 +892,10 @@ void NightController::processOfficeTick(int64_t nowMs) {
         lastFoxyFlags_ = (cur_.viewing > 0 ? 1 : 0) | (prevFoxProgress_ == 3 ? 2 : 0);
         lastKiller_ = "FOXY";
     }
-    if (cur_.controlRoomView == 2 || cur_.controlRoomView == 4) {
-        if (!cur_.killer.empty()) lastKiller_ = cur_.killer;
+    if (cur_.controlRoomView == 2) {
+        lastKiller_ = !cur_.killer.empty() ? cur_.killer : "BONNIE";
+    } else if (cur_.controlRoomView == 4) {
+        lastKiller_ = !cur_.killer.empty() ? cur_.killer : "CHICA";
     }
     if (cur_.goldenFreddyOffice) {
         lastKiller_ = "GOLDEN";
@@ -1546,6 +1566,21 @@ LaunchIntent NightController::safeRetryIntentForFrame1() const {
 
 std::string NightController::buildFrame1Prompt() const {
     bool en = prefs_.english;
+    if (lastEndedFrame_ == 9) {
+        return en
+            ? "Title screen. You completed all five nights and unlocked the sixth night. Press Escape to return to the FNAF Access main menu, or Enter or Space to continue night 5."
+            : "Pantalla de título. Completaste las cinco noches y desbloqueaste la sexta noche. Pulsa Escape para volver al menú principal de FNAF Access, o Enter o Espacio para continuar en la noche 5.";
+    }
+    if (lastEndedFrame_ == 11) {
+        return en
+            ? "Title screen. You completed the sixth night and unlocked Custom Night. Press Escape to return to the FNAF Access main menu, or Enter or Space to play the sixth night again."
+            : "Pantalla de título. Completaste la sexta noche y desbloqueaste la noche personalizada. Pulsa Escape para volver al menú principal de FNAF Access, o Enter o Espacio para volver a jugar la sexta noche.";
+    }
+    if (lastEndedFrame_ == 13) {
+        return en
+            ? "Title screen. You completed Custom Night. Press Escape to return to the FNAF Access main menu, or Enter or Space to open it again."
+            : "Pantalla de título. Completaste la noche personalizada. Pulsa Escape para volver al menú principal de FNAF Access, o Enter o Espacio para volver a abrirla.";
+    }
     if (sessionIntent_ == LaunchIntent::SixthNight) {
         return en
             ? "Title screen. Press Enter or Space to retry the sixth night, or Escape to return to the FNAF Access main menu."
@@ -1582,7 +1617,9 @@ void NightController::handleAction(Action action, int64_t nowMs) {
             speakQuickNightControls(nowMs);
             return;
         }
-        if (action == Action::Back && cur_.frame == 1 && !bridge_->isPractice()) {
+        if (action == Action::Back && !bridge_->isPractice() &&
+            (cur_.frame == 1 || cur_.frame == 4 || cur_.frame == 8 ||
+             cur_.frame == 9 || cur_.frame == 11 || cur_.frame == 13)) {
             auto exitCb = onExitToMenu_;
             bridge_->returnToMenu();
             stop();

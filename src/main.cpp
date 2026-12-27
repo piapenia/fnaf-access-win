@@ -1613,6 +1613,139 @@ static int runSelfTest() {
         }
     }
 
+    // Suite 24: Win/loss transition audit (live killer attribution, held-light reset, post-win prompts, Frame 8 Esc).
+    {
+        struct MockWinLossBridge : public fa::INightBridge {
+            fa::NightSnapshot snap;
+            int lightOffCalls = 0;
+            int lastLightOffSide = 0;
+            bool returnedToMenu = false;
+
+            const char* name() const override { return "MockWinLoss"; }
+            bool isConnected() const override { return true; }
+            bool isPractice() const override { return false; }
+            bool readSnapshot(fa::NightSnapshot& out, int64_t) override { out = snap; return true; }
+            bool sendLook(int side) override { snap.lookSide = side; return true; }
+            bool sendToggleDoor(int) override { return true; }
+            bool sendSetLight(int side, bool on) override {
+                if (!on) { lightOffCalls++; lastLightOffSide = side; }
+                return true;
+            }
+            bool sendSetMonitor(bool) override { return true; }
+            bool sendSelectCamera(int) override { return true; }
+            bool sendMuteCall() override { return true; }
+            bool sendHonkNose() override { return true; }
+            bool sendClickContinue() override { return true; }
+            bool sendTitleOption(fa::LaunchIntent) override { return true; }
+            void setPaused(bool) override {}
+            void returnToMenu() override { returnedToMenu = true; }
+        };
+
+        fa::Prefs p24;
+        p24.cueVolume = 0.0f;
+        p24.vibration = false;
+        p24.english = false;
+        fa::SpeechManager sm24(nullptr);
+        fa::InputManager im24;
+        fa::DeathLog dl24("self_test_suite24_deaths.log");
+        dl24.clear();
+        bool exitedCb = false;
+        fa::NightController nc24(p24, sm24, im24, dl24, [&exitedCb]() { exitedCb = true; });
+
+        // 24a. Live Bonnie death (controlRoomView == 2, empty killer string).
+        MockWinLossBridge bBon;
+        bBon.snap.frame = 3; bBon.snap.nightNumber = 1; bBon.snap.controlRoomView = 2;
+        nc24.start(&bBon, 1000, fa::LaunchIntent::Continue);
+        nc24.tick(1100);
+        bBon.snap.frame = 4;
+        nc24.tick(1200);
+        auto eBon = dl24.entries();
+        bool bonnieOk = !eBon.empty() && eBon[0].who == "BONNIE" &&
+                        nc24.lastAnnouncement().find("Bonnie") != std::string::npos;
+
+        // 24b. Live Chica death (controlRoomView == 4, empty killer string).
+        MockWinLossBridge bChi;
+        bChi.snap.frame = 3; bChi.snap.nightNumber = 1; bChi.snap.controlRoomView = 4;
+        nc24.start(&bChi, 2000, fa::LaunchIntent::Continue);
+        nc24.tick(2100);
+        bChi.snap.frame = 4;
+        nc24.tick(2200);
+        auto eChi = dl24.entries();
+        bool chicaOk = !eChi.empty() && eChi[0].who == "CHICA" &&
+                       nc24.lastAnnouncement().find("Chica") != std::string::npos;
+
+        // 24c. Live Freddy death (Night 3, controlRoomView == 0, powerDown == false).
+        MockWinLossBridge bFre;
+        bFre.snap.frame = 3; bFre.snap.nightNumber = 3; bFre.snap.controlRoomView = 0; bFre.snap.powerDown = false;
+        nc24.start(&bFre, 3000, fa::LaunchIntent::Continue);
+        nc24.tick(3100);
+        bFre.snap.frame = 4;
+        nc24.tick(3200);
+        auto eFre = dl24.entries();
+        bool freddyOk = !eFre.empty() && eFre[0].who == "FREDDY" &&
+                        nc24.lastAnnouncement().find("Freddy") != std::string::npos;
+
+        // 24d. Held light must reset across night win (3 -> 6 -> 2 -> 3).
+        MockWinLossBridge bWin;
+        bWin.snap.frame = 3; bWin.snap.nightNumber = 1; bWin.snap.lookSide = -1;
+        nc24.start(&bWin, 4000, fa::LaunchIntent::Continue);
+        nc24.handleAction(fa::Action::LightContextDown, 4050);
+        bWin.snap.frame = 6; nc24.tick(4100);
+        bWin.snap.frame = 2; nc24.tick(4200);
+        bWin.snap.frame = 3; bWin.snap.nightNumber = 2; bWin.snap.lookSide = 0; nc24.tick(4300);
+        bWin.lightOffCalls = 0;
+        nc24.handleAction(fa::Action::LookRight, 4400);
+        bool lightResetOk = (bWin.lightOffCalls == 0);
+
+        // 24e. Post-victory Frame 1 prompts (Night 5 -> 9 -> 1, Night 6 -> 11 -> 1, Night 7 -> 13 -> 1).
+        MockWinLossBridge bN5;
+        bN5.snap.frame = 3; bN5.snap.nightNumber = 5;
+        nc24.start(&bN5, 5000, fa::LaunchIntent::Continue);
+        bN5.snap.frame = 9; nc24.tick(5100);
+        bN5.snap.frame = 1; nc24.tick(5200);
+        bool n5PromptOk = (nc24.lastAnnouncement().find("sexta noche") != std::string::npos);
+
+        MockWinLossBridge bN6;
+        bN6.snap.frame = 3; bN6.snap.nightNumber = 6;
+        nc24.start(&bN6, 6000, fa::LaunchIntent::SixthNight);
+        bN6.snap.frame = 11; nc24.tick(6100);
+        bN6.snap.frame = 1; nc24.tick(6200);
+        bool n6PromptOk = (nc24.lastAnnouncement().find("noche personalizada") != std::string::npos) &&
+                          (nc24.lastAnnouncement().find("reintentar") == std::string::npos);
+
+        MockWinLossBridge bN7;
+        bN7.snap.frame = 3; bN7.snap.nightNumber = 7;
+        nc24.start(&bN7, 7000, fa::LaunchIntent::CustomNight);
+        bN7.snap.frame = 13; nc24.tick(7100);
+        bN7.snap.frame = 1; nc24.tick(7200);
+        bool n7PromptOk = (nc24.lastAnnouncement().find("Completaste la noche personalizada") != std::string::npos);
+
+        // 24f. Frame 8 accurate message & Escape quick-exit.
+        MockWinLossBridge bF8;
+        exitedCb = false;
+        bF8.snap.frame = 3; bF8.snap.nightNumber = 2;
+        nc24.start(&bF8, 8000, fa::LaunchIntent::Continue);
+        bF8.snap.frame = 4; nc24.tick(8100);
+        bF8.snap.frame = 8; nc24.tick(8200);
+        bool f8MsgOk = (nc24.lastAnnouncement().find("Pulsa Enter o Espacio para continuar") == std::string::npos) &&
+                       (nc24.lastAnnouncement().find("Escape") != std::string::npos);
+        nc24.handleAction(fa::Action::Back, 8300);
+        bool f8EscOk = bF8.returnedToMenu && exitedCb;
+
+        nc24.stop();
+        dl24.clear();
+
+        if (!bonnieOk || !chicaOk || !freddyOk || !lightResetOk ||
+            !n5PromptOk || !n6PromptOk || !n7PromptOk || !f8MsgOk || !f8EscOk) {
+            std::printf("[FAIL] Suite 24: bon=%d chi=%d fre=%d lRst=%d n5=%d n6=%d n7=%d f8m=%d f8e=%d\n",
+                        bonnieOk, chicaOk, freddyOk, lightResetOk,
+                        n5PromptOk, n6PromptOk, n7PromptOk, f8MsgOk, f8EscOk);
+            failures++;
+        } else {
+            std::printf("[PASS] Win/loss audit (live killers, light reset, post-win prompts, Frame 8 Esc) verified (9/9 checks).\n");
+        }
+    }
+
     std::remove("self_test_unused.ini");
     std::printf("=== Self-test finished with %d failure(s) ===\n", failures);
     return failures == 0 ? 0 : 1;

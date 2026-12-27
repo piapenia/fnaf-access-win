@@ -204,6 +204,7 @@ private:
     int contextLightSide_ = 0;
     LaunchIntent pendingIntent_ = LaunchIntent::None;
     LaunchIntent sessionIntent_ = LaunchIntent::None;
+    int lastEndedFrame_ = -1;
     bool everConnected_ = false;
     uint32_t activeHookPid_ = 0;
     int64_t nextRetryAttachMs_ = 0;
