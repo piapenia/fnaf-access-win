@@ -29,6 +29,7 @@ if not exist "%PYI%" (
   --add-data "%~dp0build\tolk.dll;payload" ^
   --add-data "%~dp0dist\LEEME.txt;payload" ^
   --add-data "%~dp0dist\README_EN.txt;payload" ^
+  --add-data "%~dp0locales;payload\locales" ^
   "%~dp0installer\installer_gui.py"
 if errorlevel 1 (
   echo Installer build FAILED.

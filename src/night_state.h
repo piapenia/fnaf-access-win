@@ -94,10 +94,8 @@ public:
 struct NightCamInfo {
     int viewingVal;
     const char* code;
-    const char* esLocation;
-    const char* enLocation;
-    const char* esDetail;
-    const char* enDetail;
+    const char* locKey;
+    const char* detailKey;
 };
 
 const NightCamInfo* nightCameras(); // 11 entries

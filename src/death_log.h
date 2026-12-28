@@ -15,7 +15,7 @@ struct DeathEntry {
     int flags = 0;      // FOXY: bit 0 = monitor up, bit 1 = silent 25s timeout (didn't look at 2A)
 };
 
-// Direct C++20 port of org.fnafaccess.DeathLog (VG Studio texts verbatim ES/EN).
+// Direct C++20 port of org.fnafaccess.DeathLog with JSON localization.
 class DeathLog {
 public:
     static constexpr size_t kMaxEntries = 30;
@@ -29,12 +29,12 @@ public:
     std::vector<DeathEntry> entries() const;
     void clear();
 
-    static std::string whoName(const std::string& who, bool en);
-    static std::string cause(const DeathEntry& entry, bool en);
-    static std::string nightName(int night, bool en);
-    static std::string hourText(int hour, bool en);
-    static std::string whenText(int64_t whenMs, bool en);
-    static std::string line(const DeathEntry& entry, bool en);
+    static std::string whoName(const std::string& who, const std::string& lang);
+    static std::string cause(const DeathEntry& entry, const std::string& lang);
+    static std::string nightName(int night, const std::string& lang);
+    static std::string hourText(int hour, const std::string& lang);
+    static std::string whenText(int64_t whenMs, const std::string& lang);
+    static std::string line(const DeathEntry& entry, const std::string& lang);
 
 private:
     std::string path_;

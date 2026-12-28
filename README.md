@@ -19,7 +19,7 @@ This repository does not include original game files. You need your own Windows 
 
 Download `FNAF_Access_Windows_Instalador.exe` from the [Releases](https://github.com/piapenia/fnaf-access-win/releases) page, then:
 
-1. Run `FNAF_Access_Windows_Instalador.exe` and choose Spanish or English.
+1. Run `FNAF_Access_Windows_Instalador.exe` and choose your language (English is selected by default; 12 languages are listed alphabetically).
 2. It detects the game automatically in the same folder or via Steam. For portable copies elsewhere, pick the `.exe` or paste the path.
 3. If writing to the game folder is blocked (e.g., Program Files), it offers `%LOCALAPPDATA%\FNAF_Access_Windows\` or relaunching as Administrator.
 4. At the end it can add a Desktop shortcut, opens the guide in your chosen language, and lets you launch the mod.
@@ -65,7 +65,8 @@ NVDA modifier keys (`Insert`, `Caps Lock`), `Shift`, and `Control` are left unto
 ## Notes
 
 - Includes a **guided step-by-step tutorial** (no deaths, frozen battery) and an **office practice simulator** with custom stereo cues.
-- **Options** covers voice engine (NVDA / SAPI), cue volume, vibration, detail level, subtitles, language (ES/EN), keybinds, and death history with tips.
+- **Options** covers voice engine (NVDA / SAPI), cue volume, vibration, detail level, subtitles, language (12 languages, English default), keybinds, and death history with tips.
+- Community translations live in `locales/*.json` (Arabic, Chinese Simplified, English, French, German, Italian, Polish, Portuguese Brazil, Russian, Serbian, neutral Spanish, Vietnamese) — see [TRANSLATING.md](TRANSLATING.md) to add or improve a language.
 - Nights 1–5 call subtitles start after the phone rings, stay synced across pauses, and can be toggled from **Options → Narration** or the pause menu.
 - Opening the monitor jumps straight to the camera announcement (no *"Monitor up"* prefix) and names any animatronics first (e.g., *"Freddy, Bonnie and Chica on the show stage, camera 1A"*).
 

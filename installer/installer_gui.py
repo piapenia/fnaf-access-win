@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import errno
+import json
 import os
 import re
 import shutil
@@ -29,87 +30,47 @@ IGNORED_EXES = {
     "unins000.exe",
 }
 
-STRINGS = {
-    "es": {
-        "title": "Instalador de FNAF Access Windows",
-        "header": "FNAF Access para Windows",
-        "subtitle": "Adaptado por Pía BlindAudioGamer (inspirado en VG Studio para Android).",
-        "lang_label": "Idioma:",
-        "path_label": "Ejecutable o carpeta de Five Nights at Freddy's:",
-        "browse": "Examinar...",
-        "browse_title": "Elige el ejecutable de Five Nights at Freddy's (.exe)",
-        "browse_filter": "Ejecutables (*.exe)|*.exe|Todos los archivos (*.*)|*.*",
-        "status_detected": "Juego detectado automáticamente. No se modifica ningún archivo original.",
-        "status_manual": "No se detectó automáticamente. Elige el archivo .exe o pega la ruta.",
-        "status_selected": "Ubicación seleccionada. No se modifica ningún archivo original.",
-        "opt_shortcut": "Crear acceso directo en el Escritorio",
-        "opt_readme": "Abrir guía de uso (LEEME.txt)",
-        "opt_launch": "Iniciar FNAF Access Windows al terminar",
-        "install": "Instalar",
-        "cancel": "Cancelar",
-        "err_title": "Error de instalación",
-        "err_invalid_path": "La ruta ingresada no existe o no corresponde a una carpeta ni a un archivo .exe válido.",
-        "warn_no_unique_exe_title": "Ejecutable no único",
-        "warn_no_unique_exe": (
-            "En esa carpeta no se encontró un único ejecutable del juego.\n"
-            "¿Quieres instalar los archivos de todas formas en esa carpeta?"
-        ),
-        "err_install_fmt": "No se pudo completar la instalación:\n{err}",
-        "err_missing_payload": "Falta un archivo empaquetado del instalador: {name}",
-        "err_appdata": "No se pudo determinar la carpeta LOCALAPPDATA.",
-        "err_relaunch_admin": "No se pudo abrir el instalador como Administrador.",
-        "access_title": "Permisos insuficientes",
-        "access_msg": (
-            "Windows no permitió escribir en esa carpeta sin permisos de administrador.\n"
-            "Elige cómo deseas continuar:"
-        ),
-        "access_appdata": "Instalar en AppData (sin administrador)",
-        "access_admin": "Reintentar como Administrador",
-        "done_title": "Instalación completada",
-        "done_msg": "FNAF Access Windows se instaló correctamente en:\n{dir}",
-        "readme_file": "LEEME.txt",
-        "shortcut_desc": "FNAF Access Windows - Pía BlindAudioGamer",
-    },
-    "en": {
-        "title": "FNAF Access Windows Installer",
-        "header": "FNAF Access for Windows",
-        "subtitle": "Adapted by Pía BlindAudioGamer (inspired by VG Studio on Android).",
-        "lang_label": "Language:",
-        "path_label": "Five Nights at Freddy's executable or folder:",
-        "browse": "Browse...",
-        "browse_title": "Select Five Nights at Freddy's executable (.exe)",
-        "browse_filter": "Executables (*.exe)|*.exe|All files (*.*)|*.*",
-        "status_detected": "Game detected automatically. No original game files are modified.",
-        "status_manual": "Game not detected automatically. Choose the .exe file or paste the path.",
-        "status_selected": "Location selected. No original game files are modified.",
-        "opt_shortcut": "Create Desktop shortcut",
-        "opt_readme": "Open user guide (README_EN.txt)",
-        "opt_launch": "Launch FNAF Access Windows when finished",
-        "install": "Install",
-        "cancel": "Cancel",
-        "err_title": "Installation error",
-        "err_invalid_path": "The path does not exist or is not a valid folder or .exe file.",
-        "warn_no_unique_exe_title": "No unique executable",
-        "warn_no_unique_exe": (
-            "No unique game executable was found in that folder.\n"
-            "Do you still want to install the files in that folder?"
-        ),
-        "err_install_fmt": "Installation could not be completed:\n{err}",
-        "err_missing_payload": "Missing embedded installer file: {name}",
-        "err_appdata": "Could not determine the LOCALAPPDATA folder.",
-        "err_relaunch_admin": "Could not launch the installer as Administrator.",
-        "access_title": "Insufficient permissions",
-        "access_msg": (
-            "Windows did not allow writing to that folder without administrator permissions.\n"
-            "Choose how you want to continue:"
-        ),
-        "access_appdata": "Install to AppData (no admin)",
-        "access_admin": "Retry as Administrator",
-        "done_title": "Installation completed",
-        "done_msg": "FNAF Access Windows was installed successfully to:\n{dir}",
-        "readme_file": "README_EN.txt",
-        "shortcut_desc": "FNAF Access Windows - Pía BlindAudioGamer",
-    },
+DEFAULT_LANG = "en"
+
+FALLBACK_EN: dict[str, str] = {
+    "title": "FNAF Access Windows Installer",
+    "header": "FNAF Access for Windows",
+    "subtitle": "Adapted by Pía BlindAudioGamer (inspired by VG Studio on Android).",
+    "lang_label": "Language:",
+    "path_label": "Five Nights at Freddy's executable or folder:",
+    "browse": "Browse...",
+    "browse_title": "Select Five Nights at Freddy's executable (.exe)",
+    "browse_filter": "Executables (*.exe)|*.exe|All files (*.*)|*.*",
+    "status_detected": "Game detected automatically. No original game files are modified.",
+    "status_manual": "Game not detected automatically. Choose the .exe file or paste the path.",
+    "status_selected": "Location selected. No original game files are modified.",
+    "opt_shortcut": "Create Desktop shortcut",
+    "opt_readme": "Open user guide (README_EN.txt)",
+    "opt_launch": "Launch FNAF Access Windows when finished",
+    "install": "Install",
+    "cancel": "Cancel",
+    "err_title": "Installation error",
+    "err_invalid_path": "The path does not exist or is not a valid folder or .exe file.",
+    "warn_no_unique_exe_title": "No unique executable",
+    "warn_no_unique_exe": (
+        "No unique game executable was found in that folder.\n"
+        "Do you still want to install the files in that folder?"
+    ),
+    "err_install_fmt": "Installation could not be completed:\n{err}",
+    "err_missing_payload": "Missing embedded installer file: {name}",
+    "err_appdata": "Could not determine the LOCALAPPDATA folder.",
+    "err_relaunch_admin": "Could not launch the installer as Administrator.",
+    "access_title": "Insufficient permissions",
+    "access_msg": (
+        "Windows did not allow writing to that folder without administrator permissions.\n"
+        "Choose how you want to continue:"
+    ),
+    "access_appdata": "Install to AppData (no admin)",
+    "access_admin": "Retry as Administrator",
+    "done_title": "Installation completed",
+    "done_msg": "FNAF Access Windows was installed successfully to:\n{dir}",
+    "shortcut_desc": "FNAF Access Windows - Pía BlindAudioGamer",
+    "readme_file": "README_EN.txt",
 }
 
 
@@ -137,6 +98,92 @@ def resolve_payload_sources() -> dict[str, str]:
         "LEEME.txt": os.path.join(repo_root, "dist", "LEEME.txt"),
         "README_EN.txt": os.path.join(repo_root, "dist", "README_EN.txt"),
     }
+
+
+def resolve_locales_dir() -> str:
+    if getattr(sys, "frozen", False):
+        return os.path.join(
+            getattr(sys, "_MEIPASS", os.path.dirname(get_self_exe_path())),
+            "payload",
+            "locales",
+        )
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(repo_root, "locales")
+
+
+def load_locales() -> tuple[list[dict[str, str]], dict[str, dict[str, str]]]:
+    """Load all locale JSON files, sorted alphabetically (A-Z) by meta.name."""
+    loc_dir = resolve_locales_dir()
+    meta_list: list[dict[str, str]] = []
+    strings_map: dict[str, dict[str, str]] = {}
+
+    if os.path.isdir(loc_dir):
+        for fname in sorted(os.listdir(loc_dir)):
+            if not fname.lower().endswith(".json"):
+                continue
+            fpath = os.path.join(loc_dir, fname)
+            if not os.path.isfile(fpath):
+                continue
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(raw, dict):
+                continue
+            meta = raw.get("meta", {})
+            raw_strings = raw.get("strings", {})
+            if not isinstance(meta, dict) or not isinstance(raw_strings, dict):
+                continue
+            code = str(meta.get("code") or os.path.splitext(fname)[0]).strip()
+            if not code:
+                continue
+            name = str(meta.get("name") or code).strip()
+            native_name = str(meta.get("native_name") or name).strip()
+            readme_file = str(meta.get("readme_file") or "README_EN.txt").strip()
+            display_label = name if name == native_name else f"{name} - {native_name}"
+
+            inst_strings: dict[str, str] = {}
+            for k, v in raw_strings.items():
+                if isinstance(k, str) and k.startswith("installer.") and isinstance(v, str):
+                    inst_strings[k[len("installer."):]] = v
+            inst_strings["readme_file"] = readme_file
+            strings_map[code] = inst_strings
+            meta_list.append({
+                "code": code,
+                "name": name,
+                "native_name": native_name,
+                "display_label": display_label,
+                "readme_file": readme_file,
+            })
+
+    meta_list.sort(key=lambda m: (m["name"].lower(), m["code"].lower()))
+
+    if not meta_list:
+        meta_list.append({
+            "code": DEFAULT_LANG,
+            "name": "English",
+            "native_name": "English",
+            "display_label": "English",
+            "readme_file": "README_EN.txt",
+        })
+        strings_map[DEFAULT_LANG] = dict(FALLBACK_EN)
+
+    return meta_list, strings_map
+
+
+LOCALES_META, LOCALE_STRINGS = load_locales()
+
+
+def get_installer_strings(lang_code: str) -> dict[str, str]:
+    base = dict(FALLBACK_EN)
+    en_json = LOCALE_STRINGS.get(DEFAULT_LANG)
+    if en_json:
+        base.update(en_json)
+    selected = LOCALE_STRINGS.get(lang_code)
+    if selected and lang_code != DEFAULT_LANG:
+        base.update(selected)
+    return base
 
 
 def trim_path(raw: str) -> str:
@@ -294,9 +341,9 @@ def extract_payload_to_dir(
     install_dir: str,
     game_exe: str,
     lang_code: str,
-    english: bool,
+    ui_lang: str = DEFAULT_LANG,
 ) -> tuple[bool, str, bool]:
-    tr = STRINGS["en" if english else "es"]
+    tr = get_installer_strings(ui_lang)
     sources = resolve_payload_sources()
 
     try:
@@ -311,6 +358,20 @@ def extract_payload_to_dir(
         dst = os.path.join(install_dir, fname)
         try:
             shutil.copyfile(src, dst)
+        except OSError as exc:
+            return False, str(exc), _is_access_denied(exc)
+
+    # Copy all locale JSON files into <install_dir>\locales\
+    src_locales = resolve_locales_dir()
+    if os.path.isdir(src_locales):
+        dst_locales = os.path.join(install_dir, "locales")
+        try:
+            os.makedirs(dst_locales, exist_ok=True)
+            for fname in os.listdir(src_locales):
+                if fname.lower().endswith(".json"):
+                    src_f = os.path.join(src_locales, fname)
+                    if os.path.isfile(src_f):
+                        shutil.copyfile(src_f, os.path.join(dst_locales, fname))
         except OSError as exc:
             return False, str(exc), _is_access_denied(exc)
 
@@ -430,11 +491,18 @@ class AccessDeniedDialog(wx.Dialog):
 class InstallerFrame(wx.Frame):
     """Small, simple, screen-reader-friendly wxPython installer window."""
 
-    def __init__(self, initial_lang: str = "es", auto_detect: bool = True):
-        style = wx.DEFAULT_FRAME_STYLE & ~(wx.RESIZE_BORDER | wx.MAXIMIZE_BOX)
-        super().__init__(None, title=STRINGS[initial_lang]["title"], style=style)
+    def __init__(self, initial_lang: str = DEFAULT_LANG, auto_detect: bool = True):
+        codes = [m["code"] for m in LOCALES_META]
+        if initial_lang in codes:
+            self.lang = initial_lang
+        elif DEFAULT_LANG in codes:
+            self.lang = DEFAULT_LANG
+        else:
+            self.lang = codes[0]
 
-        self.lang = initial_lang if initial_lang in STRINGS else "es"
+        style = wx.DEFAULT_FRAME_STYLE & ~(wx.RESIZE_BORDER | wx.MAXIMIZE_BOX)
+        super().__init__(None, title=get_installer_strings(self.lang)["title"], style=style)
+
         self.detected_exe = detect_game_exe_auto() if auto_detect else ""
         self.status_key = "status_detected" if self.detected_exe else "status_manual"
 
@@ -451,12 +519,13 @@ class InstallerFrame(wx.Frame):
         self.subtitle_lbl = wx.StaticText(self.panel, label="")
         main.Add(self.subtitle_lbl, 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
 
-        # Language selector
+        # Alphabetically sorted language selector
         lang_row = wx.BoxSizer(wx.HORIZONTAL)
         self.lang_lbl = wx.StaticText(self.panel, label="")
         lang_row.Add(self.lang_lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
-        self.lang_choice = wx.Choice(self.panel, choices=["Español", "English"])
-        self.lang_choice.SetSelection(0 if self.lang == "es" else 1)
+        labels = [m["display_label"] for m in LOCALES_META]
+        self.lang_choice = wx.Choice(self.panel, choices=labels)
+        self.lang_choice.SetSelection(codes.index(self.lang))
         self.lang_choice.Bind(wx.EVT_CHOICE, self.on_lang_change)
         lang_row.Add(self.lang_choice, 0, wx.ALIGN_CENTER_VERTICAL)
         main.Add(lang_row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 14)
@@ -516,10 +585,18 @@ class InstallerFrame(wx.Frame):
         self.lang_choice.SetFocus()
 
     def tr(self) -> dict[str, str]:
-        return STRINGS[self.lang]
+        return get_installer_strings(self.lang)
 
     def apply_language(self, lang_code: str) -> None:
-        self.lang = "en" if lang_code == "en" else "es"
+        codes = [m["code"] for m in LOCALES_META]
+        if lang_code in codes:
+            self.lang = lang_code
+        else:
+            self.lang = DEFAULT_LANG if DEFAULT_LANG in codes else codes[0]
+        idx = codes.index(self.lang)
+        if self.lang_choice.GetSelection() != idx:
+            self.lang_choice.SetSelection(idx)
+
         t = self.tr()
         self.SetTitle(t["title"])
         self.header_lbl.SetLabel(t["header"])
@@ -542,7 +619,9 @@ class InstallerFrame(wx.Frame):
         self.SetSize((max(540, self.GetSize().width), self.GetSize().height))
 
     def on_lang_change(self, _evt: wx.CommandEvent) -> None:
-        self.apply_language("en" if self.lang_choice.GetSelection() == 1 else "es")
+        sel = self.lang_choice.GetSelection()
+        if 0 <= sel < len(LOCALES_META):
+            self.apply_language(LOCALES_META[sel]["code"])
 
     def on_path_text(self, _evt: wx.CommandEvent) -> None:
         val = self.path_ctrl.GetValue().strip()
@@ -580,7 +659,6 @@ class InstallerFrame(wx.Frame):
 
     def on_install(self, _evt: wx.CommandEvent) -> None:
         t = self.tr()
-        english = self.lang == "en"
         raw = self.path_ctrl.GetValue()
         install_dir, game_exe = resolve_user_input_path(raw)
         if not install_dir:
@@ -603,7 +681,7 @@ class InstallerFrame(wx.Frame):
         self.cancel_btn.Disable()
         wx.BeginBusyCursor()
         try:
-            ok, err_msg, access_denied = extract_payload_to_dir(install_dir, game_exe, self.lang, english)
+            ok, err_msg, access_denied = extract_payload_to_dir(install_dir, game_exe, self.lang, self.lang)
         finally:
             wx.EndBusyCursor()
 
@@ -628,7 +706,7 @@ class InstallerFrame(wx.Frame):
                     self.cancel_btn.Enable()
                     return
                 install_dir = fallback
-                ok, err_msg, _ = extract_payload_to_dir(install_dir, game_exe, self.lang, english)
+                ok, err_msg, _ = extract_payload_to_dir(install_dir, game_exe, self.lang, self.lang)
             else:
                 self.install_btn.Enable()
                 self.cancel_btn.Enable()
@@ -646,7 +724,10 @@ class InstallerFrame(wx.Frame):
 
         opened_readme = False
         if self.chk_readme.GetValue():
-            readme_path = os.path.join(install_dir, t["readme_file"])
+            readme_name = t.get("readme_file", "README_EN.txt")
+            readme_path = os.path.join(install_dir, readme_name)
+            if not os.path.isfile(readme_path):
+                readme_path = os.path.join(install_dir, "README_EN.txt")
             if os.path.isfile(readme_path):
                 try:
                     os.startfile(readme_path)
@@ -684,7 +765,7 @@ def run_self_test() -> int:
         re.IGNORECASE,
     )
 
-    # 1. Verify all 5 payloads exist and meet integrity/content requirements.
+    # 1. Verify all 5 root payloads exist and meet integrity/content requirements.
     sources = resolve_payload_sources()
     expected_sizes: dict[str, int] = {}
     payload_ok = True
@@ -723,10 +804,28 @@ def run_self_test() -> int:
     else:
         failures += 1
 
-    # 2. Verify path resolution, extraction, and INI preservation with accented Spanish folder name.
+    # 2. Verify all 12 locale JSON files loaded and sorted alphabetically (A-Z).
+    codes = [m["code"] for m in LOCALES_META]
+    names_lower = [m["name"].lower() for m in LOCALES_META]
+    loc_ok = (
+        len(LOCALES_META) == 12
+        and names_lower == sorted(names_lower)
+        and codes[0] == "ar"
+        and codes[-1] == "vi"
+        and "en" in codes
+        and "es" in codes
+    )
+    if loc_ok:
+        print_safe(f"[PASS] All 12 locales loaded and sorted A-Z ({', '.join(codes)}).")
+    else:
+        print_safe(f"[FAIL] Locale list check failed: {codes}")
+        failures += 1
+
+    # 3. Verify path resolution, payload + locales/*.json extraction, and INI preservation.
     tmp_root = tempfile.mkdtemp(prefix="_fnaf_inst_test_")
     resolve_ok = False
     extract_ok = False
+    locales_copied_ok = False
     ini_ok = False
     try:
         accent_dir = os.path.join(tmp_root, "Prueba Ñáéíóú")
@@ -754,12 +853,16 @@ def run_self_test() -> int:
         with open(ini_path, "wb") as f:
             f.write(b"[fnaf_access_win]\r\nlang=en\r\nsteam_exe_path=C:\\old\\path.exe\r\n")
 
-        ok, err_msg, _ = extract_payload_to_dir(accent_dir, fake_game, "", False)
+        ok, err_msg, _ = extract_payload_to_dir(accent_dir, fake_game, "", DEFAULT_LANG)
         if ok:
             extract_ok = all(
                 os.path.isfile(os.path.join(accent_dir, fn))
                 and os.path.getsize(os.path.join(accent_dir, fn)) == expected_sizes.get(fn, -1)
                 for fn in PAYLOAD_FILES
+            )
+            dst_loc_dir = os.path.join(accent_dir, "locales")
+            locales_copied_ok = os.path.isdir(dst_loc_dir) and all(
+                os.path.isfile(os.path.join(dst_loc_dir, f"{code}.json")) for code in codes
             )
             with open(ini_path, "r", encoding="utf-8") as f:
                 ini_data = f.read()
@@ -769,11 +872,11 @@ def run_self_test() -> int:
                 and "C:\\old\\path.exe" not in ini_data
             )
             if ini_ok:
-                update_ini_file(ini_path, fake_game, "es")
+                update_ini_file(ini_path, fake_game, "pt-BR")
                 with open(ini_path, "r", encoding="utf-8") as f:
                     ini_data2 = f.read()
                 ini_ok = (
-                    "lang=es" in ini_data2
+                    "lang=pt-BR" in ini_data2
                     and "lang=en" not in ini_data2
                     and f"steam_exe_path={fake_game}" in ini_data2
                 )
@@ -788,16 +891,19 @@ def run_self_test() -> int:
         print_safe("[FAIL] resolve_user_input_path check failed.")
         failures += 1
 
-    if extract_ok and ini_ok:
-        print_safe("[PASS] Payload extraction and INI preservation verified.")
+    if extract_ok and locales_copied_ok and ini_ok:
+        print_safe("[PASS] Payload + 12 locales extraction and INI preservation verified.")
     else:
-        print_safe(f"[FAIL] Extraction/INI check failed: extract={extract_ok} ini={ini_ok}")
+        print_safe(
+            f"[FAIL] Extraction/INI check failed: extract={extract_ok} locales={locales_copied_ok} ini={ini_ok}"
+        )
         failures += 1
 
-    # 3. Verify wxPython GUI frame construction, live ES/EN switch, and neutral Spanish UI strings.
+    # 4. Verify wxPython GUI frame construction, default English, multi-lang switching, and neutral Spanish UI strings.
     ui_ok = False
     es_bad = ""
-    for k, val in STRINGS["es"].items():
+    es_strings = LOCALE_STRINGS.get("es", {})
+    for k, val in es_strings.items():
         m = forbidden_re.search(val)
         if m:
             es_bad = f"{k}: {m.group(0)}"
@@ -805,29 +911,33 @@ def run_self_test() -> int:
 
     try:
         app = wx.App(False)
-        frame = InstallerFrame(initial_lang="es", auto_detect=False)
-        es_ok = (
-            frame.GetTitle() == STRINGS["es"]["title"]
-            and frame.install_btn.GetLabel() == "Instalar"
+        frame = InstallerFrame(auto_detect=False)
+        def_ok = (
+            frame.lang == "en"
+            and frame.install_btn.GetLabel() == get_installer_strings("en")["install"]
+            and frame.lang_choice.GetCount() == 12
         )
-        frame.lang_choice.SetSelection(1)
-        frame.apply_language("en")
-        en_ok = (
-            frame.GetTitle() == STRINGS["en"]["title"]
-            and frame.install_btn.GetLabel() == "Install"
-        )
-        frame.lang_choice.SetSelection(0)
-        frame.apply_language("es")
-        back_ok = frame.install_btn.GetLabel() == "Instalar"
+        switch_ok = True
+        for test_code in ("es", "pt-BR", "ru", "ar", "zh-CN", "en"):
+            frame.apply_language(test_code)
+            exp = get_installer_strings(test_code)
+            if (
+                frame.lang != test_code
+                or frame.GetTitle() != exp["title"]
+                or frame.install_btn.GetLabel() != exp["install"]
+            ):
+                print_safe(f"[FAIL] Live switch mismatch for {test_code}")
+                switch_ok = False
+                break
         frame.Destroy()
         app.Destroy()
-        ui_ok = es_ok and en_ok and back_ok and not es_bad
+        ui_ok = def_ok and switch_ok and not es_bad
     except Exception as exc:
         print_safe(f"[FAIL] wxPython GUI self-test exception: {exc}")
         ui_ok = False
 
     if ui_ok:
-        print_safe("[PASS] wxPython GUI frame, live ES/EN switching & neutral Spanish UI verified.")
+        print_safe("[PASS] wxPython GUI frame (default EN, 12 locales A-Z, live multi-lang switch, neutral ES) verified.")
     else:
         print_safe(f"[FAIL] wxPython GUI check failed (bad_es={es_bad!r}).")
         failures += 1
@@ -841,7 +951,7 @@ def main() -> int:
         return run_self_test()
 
     app = wx.App(False)
-    frame = InstallerFrame(initial_lang="es", auto_detect=True)
+    frame = InstallerFrame(initial_lang=DEFAULT_LANG, auto_detect=True)
     frame.Show()
     app.MainLoop()
     return 0

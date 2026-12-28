@@ -5,6 +5,7 @@
 #include "game_bridge.h"
 #include "i18n.h"
 #include "input.h"
+#include "locale.h"
 #include "menu.h"
 #include "night_state.h"
 #include "practice_sim.h"
@@ -266,6 +267,7 @@ static int runSimulateLive() {
 
 static int runSelfTest() {
     std::printf("=== FNAF Access Windows C++ Self-Test ===\n");
+    fa::LocaleManager::instance().loadDefaultDirs();
     int failures = 0;
 
     // 1. SpeechManager priority, deduplication, and interruption tests (no audio output).
@@ -393,10 +395,10 @@ static int runSelfTest() {
         auto list = dl.entries();
         bool ok = (list.size() == 7);
         if (ok) {
-            std::string cSilent = fa::DeathLog::cause(list[6], false);
-            std::string cMon = fa::DeathLog::cause(list[5], false);
-            std::string cOpen = fa::DeathLog::cause(list[4], false);
-            std::string cGolden = fa::DeathLog::cause(list[0], false);
+            std::string cSilent = fa::DeathLog::cause(list[6], "es");
+            std::string cMon = fa::DeathLog::cause(list[5], "es");
+            std::string cOpen = fa::DeathLog::cause(list[4], "es");
+            std::string cGolden = fa::DeathLog::cause(list[0], "es");
             ok = (cSilent.find("25 segundos") != std::string::npos) &&
                  (cMon.find("monitor abierto") != std::string::npos) &&
                  (cOpen.find("1C") != std::string::npos) &&
@@ -419,7 +421,7 @@ static int runSelfTest() {
         fa::Prefs p;
         p.cueVolume = 0.0f;
         p.vibration = false;
-        p.english = false;
+        p.lang = "es";
         fa::SpeechManager sm(nullptr);
         fa::InputManager im;
         fa::PracticeSimBridge sim;
@@ -711,7 +713,7 @@ static int runSelfTest() {
         fa::Prefs p;
         p.cueVolume = 0.0f;
         p.vibration = false;
-        p.english = false;
+        p.lang = "es";
         fa::SpeechManager sm(nullptr);
         bool testOk1 = sm.say("alert", "Alerta critica de prueba", fa::Priority::Critical, 1000, true);
         bool forceAfterCrit = sm.say("menu", "Narrador: activado", fa::Priority::High, 1050, true);
@@ -775,12 +777,20 @@ static int runSelfTest() {
                 menu.handleAction(fa::Action::Right, 2600);
                 menu.handleAction(fa::Action::Back, 2700);
             }
-            // Navigate to Idioma by label cleanly via deferred rebuild
+            // Navigate to Idioma by label cleanly via deferred rebuild (cycles alphabetically across all locales)
             for (int i = 0; i < 12; ++i) {
                 const auto* curOpt = menu.currentScreen();
                 if (curOpt && curOpt->items[static_cast<size_t>(curOpt->focus)].label().find("Idioma") != std::string::npos) {
                     menu.handleAction(fa::Action::Right, 2900);
-                    langRebuildOk = p.english && menu.currentScreen() && menu.currentScreen()->title == "Options";
+                    std::string nextLang = p.lang;
+                    bool movedForward = (nextLang != "es") &&
+                                        menu.currentScreen() &&
+                                        menu.currentScreen()->title == fa::tr(nextLang, "menu.options.title");
+                    menu.handleAction(fa::Action::Left, 2920);
+                    bool movedBack = (p.lang == "es") &&
+                                     menu.currentScreen() &&
+                                     menu.currentScreen()->title == "Opciones";
+                    langRebuildOk = movedForward && movedBack;
                     break;
                 }
                 menu.handleAction(fa::Action::Down, 2800 + i * 10);
@@ -794,7 +804,7 @@ static int runSelfTest() {
         bool piaPayPalOk = false;
         bool piaMercadoPagoOk = false;
         bool vgFromPiaOk = false;
-        p.english = false;
+        p.lang = "es";
         menu.openMainMenu(3000);
         for (int i = 0; i < 12; ++i) {
             const auto* scr = menu.currentScreen();
@@ -841,7 +851,7 @@ static int runSelfTest() {
         fa::Prefs p;
         p.cueVolume = 0.0f;
         p.vibration = false;
-        p.english = false;
+        p.lang = "es";
         p.callSubtitles = true;
         fa::SpeechManager sm(nullptr);
         fa::InputManager im;
@@ -853,20 +863,20 @@ static int runSelfTest() {
         sim.startNight(1, t);
         nc.start(&sim, t);
         bool cuesOk = (fa::callSubtitlesForNight(1).size() >= 14) &&
-                      (fa::callFullTranscript(1, false).size() > 500) &&
-                      (fa::callParagraphsForNight(1, false).size() >= 14);
+                      (fa::callFullTranscript(1, "es").size() > 500) &&
+                      (fa::callParagraphsForNight(1, "es").size() >= 14);
         // Advance during phone ringtone (5s) -> NO subtitle yet!
         nc.tick(t + 5000);
-        bool silentDuringRing = (nc.lastAnnouncement().find("Freddy Fazbear Pizza") == std::string::npos);
+        bool silentDuringRing = (nc.lastAnnouncement().find("Freddy Fazbear") == std::string::npos);
         // Pause for 5s and resume -> callStartMs_ must shift by +5000 so ring still holds until ~23.9s
         nc.handleAction(fa::Action::Pause, t + 6000);
         nc.handleAction(fa::Action::Pause, t + 11000);
         nc.tick(t + 20000);
-        bool pauseShiftedOk = (nc.lastAnnouncement().find("Freddy Fazbear Pizza") == std::string::npos);
+        bool pauseShiftedOk = (nc.lastAnnouncement().find("Freddy Fazbear") == std::string::npos);
         // Advance past shifted cue 0 (18900 + 5000 = 23900 ms) + overdue window (4000 ms)
         nc.tick(t + 28500);
         bool cue0Spoken = (nc.lastAnnouncement().find("Subtítulo:") == std::string::npos) &&
-                          (nc.lastAnnouncement().find("Freddy Fazbear Pizza") != std::string::npos);
+                          (nc.lastAnnouncement().find("Freddy Fazbear") != std::string::npos);
         // Door speech (High) must NOT be blocked by subtitle (Normal)
         nc.handleAction(fa::Action::LookLeft, t + 28600);
         nc.handleAction(fa::Action::ContextDoor, t + 28650);
@@ -936,7 +946,7 @@ static int runSelfTest() {
         fa::Prefs p;
         p.cueVolume = 0.0f;
         p.vibration = false;
-        p.english = false;
+        p.lang = "es";
         fa::SpeechManager sm(nullptr);
         fa::InputManager im;
         fa::DeathLog dl;
@@ -978,7 +988,7 @@ static int runSelfTest() {
         fa::Prefs p;
         p.cueVolume = 0.0f;
         p.vibration = false;
-        p.english = false;
+        p.lang = "es";
         fa::SpeechManager sm(nullptr);
         fa::InputManager im;
         fa::DeathLog dl;
@@ -1131,7 +1141,7 @@ static int runSelfTest() {
         fa::Prefs p;
         p.cueVolume = 0.0f;
         p.vibration = false;
-        p.english = false;
+        p.lang = "es";
         fa::SpeechManager sm(nullptr);
         fa::InputManager im;
         fa::DeathLog dl;
@@ -1206,7 +1216,7 @@ static int runSelfTest() {
         fa::Prefs p;
         p.cueVolume = 0.0f;
         p.vibration = false;
-        p.english = false;
+        p.lang = "es";
         p.steamExePath = "build\\fnaf_access_win.exe"; // existing file path for deterministic test
         fa::SteamProcessBridge sbBridge(p);
         bool customOk = sbBridge.isSteamGameInstalled() &&
@@ -1311,7 +1321,7 @@ static int runSelfTest() {
         fa::Prefs p22;
         p22.cueVolume = 0.0f;
         p22.vibration = false;
-        p22.english = false;
+        p22.lang = "es";
         fa::SpeechManager sm22(nullptr);
         fa::InputManager im22;
         fa::DeathLog dl22;
@@ -1384,7 +1394,7 @@ static int runSelfTest() {
         fa::Prefs pMenu;
         pMenu.cueVolume = 0.0f;
         pMenu.vibration = false;
-        pMenu.english = false;
+        pMenu.lang = "es";
         fa::SpeechManager smMenu(nullptr);
         fa::SpeechBackend sbMenu;
         fa::InputManager imMenu;
@@ -1473,7 +1483,7 @@ static int runSelfTest() {
         fa::Prefs p23;
         p23.cueVolume = 0.0f;
         p23.vibration = false;
-        p23.english = false;
+        p23.lang = "es";
         fa::SpeechManager sm23(nullptr);
         fa::InputManager im23;
         fa::DeathLog dl23("self_test_suite23_deaths.log");
@@ -1530,30 +1540,31 @@ static int runSelfTest() {
             esTexts.insert(esTexts.end(), v.begin(), v.end());
         };
         fa::KeyBindings defKeys;
-        appendVec(fa::I18nTexts::aboutGame(false));
-        appendVec(fa::I18nTexts::howToPlay(false));
-        appendVec(fa::I18nTexts::controls(false, defKeys));
-        appendVec(fa::I18nTexts::menusHelp(false));
-        appendVec(fa::I18nTexts::animatronicFreddy(false));
-        appendVec(fa::I18nTexts::animatronicBonnie(false));
-        appendVec(fa::I18nTexts::animatronicChica(false));
-        appendVec(fa::I18nTexts::animatronicFoxy(false));
-        appendVec(fa::I18nTexts::animatronicGolden(false));
-        appendVec(fa::I18nTexts::soundsAndAlerts(false));
-        appendVec(fa::I18nTexts::tips(false));
-        appendVec(fa::I18nTexts::thanks(false));
-        appendVec(fa::I18nTexts::vgStudio(false));
-        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 0}, false));
-        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 1}, false));
-        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 2}, false));
-        esTexts.push_back(fa::DeathLog::cause({0, "BONNIE", 1, 1, 50, 0}, false));
-        esTexts.push_back(fa::DeathLog::cause({0, "CHICA", 1, 1, 50, 0}, false));
-        esTexts.push_back(fa::DeathLog::cause({0, "FREDDY", 3, 1, 50, 0}, false));
-        esTexts.push_back(fa::DeathLog::cause({0, "FREDDY_DARK", 3, 1, 0, 0}, false));
-        esTexts.push_back(fa::DeathLog::cause({0, "GOLDEN", 4, 1, 50, 0}, false));
+        appendVec(fa::I18nTexts::aboutGame("es"));
+        appendVec(fa::I18nTexts::howToPlay("es"));
+        appendVec(fa::I18nTexts::controls("es", defKeys));
+        appendVec(fa::I18nTexts::menusHelp("es"));
+        appendVec(fa::I18nTexts::animatronicFreddy("es"));
+        appendVec(fa::I18nTexts::animatronicBonnie("es"));
+        appendVec(fa::I18nTexts::animatronicChica("es"));
+        appendVec(fa::I18nTexts::animatronicFoxy("es"));
+        appendVec(fa::I18nTexts::animatronicGolden("es"));
+        appendVec(fa::I18nTexts::soundsAndAlerts("es"));
+        appendVec(fa::I18nTexts::tips("es"));
+        appendVec(fa::I18nTexts::thanks("es"));
+        appendVec(fa::I18nTexts::vgStudio("es"));
+        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 0}, "es"));
+        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 1}, "es"));
+        esTexts.push_back(fa::DeathLog::cause({0, "FOXY", 2, 1, 50, 2}, "es"));
+        esTexts.push_back(fa::DeathLog::cause({0, "BONNIE", 1, 1, 50, 0}, "es"));
+        esTexts.push_back(fa::DeathLog::cause({0, "CHICA", 1, 1, 50, 0}, "es"));
+        esTexts.push_back(fa::DeathLog::cause({0, "FREDDY", 3, 1, 50, 0}, "es"));
+        esTexts.push_back(fa::DeathLog::cause({0, "FREDDY_DARK", 3, 1, 0, 0}, "es"));
+        esTexts.push_back(fa::DeathLog::cause({0, "GOLDEN", 4, 1, 50, 0}, "es"));
         for (int n = 1; n <= 5; ++n) {
-            for (const auto& cue : fa::callSubtitlesForNight(n)) {
-                esTexts.emplace_back(cue.es);
+            const auto& cues = fa::callSubtitlesForNight(n);
+            for (size_t ci = 0; ci < cues.size(); ++ci) {
+                esTexts.emplace_back(fa::callCueText(n, ci, "es"));
             }
         }
         static const char* kForbiddenEs[] = {
@@ -1644,7 +1655,7 @@ static int runSelfTest() {
         fa::Prefs p24;
         p24.cueVolume = 0.0f;
         p24.vibration = false;
-        p24.english = false;
+        p24.lang = "es";
         fa::SpeechManager sm24(nullptr);
         fa::InputManager im24;
         fa::DeathLog dl24("self_test_suite24_deaths.log");
@@ -1746,6 +1757,63 @@ static int runSelfTest() {
         }
     }
 
+    // Suite 25: JSON localization system (default English, 12 locales sorted A-Z, fallback, legacy INI migration).
+    {
+        fa::Prefs defPrefs;
+        bool defEnOk = (defPrefs.lang == "en");
+
+        const auto& locs = fa::LocaleManager::instance().locales();
+        bool countOk = (locs.size() == 12);
+        bool alphaOk = !locs.empty();
+        for (size_t i = 1; i < locs.size(); ++i) {
+            std::string a = locs[i - 1].name;
+            std::string b = locs[i].name;
+            for (char& ch : a) if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+            for (char& ch : b) if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+            if (a > b) { alphaOk = false; break; }
+        }
+        bool boundsOk = countOk && (locs.front().code == "ar") && (locs.back().code == "vi");
+
+        std::string ngEn = fa::tr("en", "menu.main.new_game");
+        std::string ngEs = fa::tr("es", "menu.main.new_game");
+        std::string ngPt = fa::tr("pt-BR", "menu.main.new_game");
+        std::string ngRu = fa::tr("ru", "menu.main.new_game");
+        std::string ngZh = fa::tr("zh-CN", "menu.main.new_game");
+        std::string ngAr = fa::tr("ar", "menu.main.new_game");
+        bool multiOk = !ngEn.empty() && ngEn != "menu.main.new_game" &&
+                       !ngEs.empty() && ngEs != ngEn &&
+                       !ngPt.empty() && ngPt != ngEn &&
+                       !ngRu.empty() && ngRu != ngEn &&
+                       !ngZh.empty() && ngZh != ngEn &&
+                       !ngAr.empty() && ngAr != ngEn;
+
+        bool fallbackOk = (fa::tr("zz-UNKNOWN", "menu.main.new_game") == ngEn);
+
+        auto testLegacy = [](const char* val, const char* expected) -> bool {
+            const char* fn = "self_test_legacy_lang.ini";
+            FILE* f = std::fopen(fn, "wb");
+            if (!f) return false;
+            std::fprintf(f, "[fnaf_access_win]\r\nlang=%s\r\n", val);
+            std::fclose(f);
+            fa::Prefs p;
+            bool ok = p.load(fn) && (p.lang == expected);
+            std::remove(fn);
+            return ok;
+        };
+        bool ini0Ok = testLegacy("0", "es");
+        bool ini1Ok = testLegacy("1", "en");
+        bool iniCodeOk = testLegacy("pt-BR", "pt-BR");
+
+        if (!defEnOk || !countOk || !alphaOk || !boundsOk || !multiOk || !fallbackOk ||
+            !ini0Ok || !ini1Ok || !iniCodeOk) {
+            std::printf("[FAIL] Suite 25 (JSON locales): def=%d cnt=%zu alpha=%d bounds=%d multi=%d fb=%d ini=%d%d%d\n",
+                        defEnOk, locs.size(), alphaOk, boundsOk, multiOk, fallbackOk, ini0Ok, ini1Ok, iniCodeOk);
+            failures++;
+        } else {
+            std::printf("[PASS] JSON localization (default en, 12 locales A-Z, multi-lang, fallback, legacy INI) verified (9/9 checks).\n");
+        }
+    }
+
     std::remove("self_test_unused.ini");
     std::printf("=== Self-test finished with %d failure(s) ===\n", failures);
     return failures == 0 ? 0 : 1;
@@ -1787,7 +1855,7 @@ static void renderWindow(HWND hwnd) {
         SelectObject(hdc, titleFont);
         SetTextColor(hdc, RGB(255, 215, 110));
         std::wstring wt = fa::SpeechBackend::utf8ToWide(
-            gApp->prefs.english ? "FNAF Access — Night Mode" : "FNAF Access — Modo Noche");
+            fa::tr(gApp->prefs.lang, "app.window_title_night"));
         RECT tr{x, y, rc.right - x, y + 48};
         DrawTextW(hdc, wt.c_str(), -1, &tr, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
         y += 62;
@@ -1921,6 +1989,7 @@ int main(int argc, char** argv) {
     app.deathLogPath = baseDir + "\\fnaf_access_deaths.log";
     app.liveBridge.setLogPath(baseDir + "\\fnaf_access_debug.log");
     app.input.setLogPath(baseDir + "\\fnaf_access_debug.log");
+    fa::LocaleManager::instance().loadDefaultDirs();
     app.prefs.load(app.prefsPath);
     app.deathLog.setPath(app.deathLogPath);
 

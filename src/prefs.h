@@ -30,24 +30,23 @@ struct KeyBindings {
 
 struct KeybindSpec {
     const char* iniKey;
-    const char* esLabel;
-    const char* enLabel;
+    const char* labelKey;
     uint32_t KeyBindings::* field;
 };
 
 const std::vector<KeybindSpec>& keybindSpecs();
 bool isReservedRebindVk(uint32_t vk);
-std::string vkToDisplayName(uint32_t vk, bool english);
+std::string vkToDisplayName(uint32_t vk, const std::string& lang);
 
 struct Prefs {
     bool readerEnabled = true;
-    bool english = false;     // false = Español, true = English
-    int detail = 2;           // 0 = mínimo, 1 = normal, 2 = completo
+    std::string lang = "en";  // Locale code from locales/*.json ("en" default)
+    int detail = 2;           // 0 = minimal, 1 = normal, 2 = full
     bool narrCameras = true;
     bool narrDoors = true;
     bool narrPower = true;
     bool narrEvents = true;
-    bool callSubtitles = true; // ES/EN captions for Night 1-5 phone calls
+    bool callSubtitles = true; // Subtitles for Night 1-5 phone calls
     int voiceBackend = 0;      // 0 = Auto (NVDA/Tolk), 1 = Windows SAPI 5
     float sapiRate = 1.4f;     // 0.5 .. 2.5 (SAPI 5 only; NVDA uses its own rate)
     float sapiVolume = 1.0f;   // 0.1 .. 1.0 (SAPI 5 only; NVDA uses its own volume)

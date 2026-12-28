@@ -19,7 +19,7 @@ Este repositorio no incluye archivos originales del juego. Necesitas tu propia c
 
 Descarga `FNAF_Access_Windows_Instalador.exe` desde la sección [Releases](https://github.com/piapenia/fnaf-access-win/releases):
 
-1. Abre `FNAF_Access_Windows_Instalador.exe` y elige el idioma (español o inglés).
+1. Abre `FNAF_Access_Windows_Instalador.exe` y elige el idioma (el inglés viene predeterminado; los 12 idiomas están ordenados alfabéticamente).
 2. El instalador busca el juego automáticamente en la misma carpeta o en Steam. Si usas una versión portable en otra ubicación, elige el archivo `.exe` o pega la ruta.
 3. Si Windows no permite escribir en la carpeta del juego (por ejemplo, en Archivos de programa), te ofrece instalarlo en `%LOCALAPPDATA%\FNAF_Access_Windows\` o reintentar como administrador.
 4. Al terminar puede crear un acceso directo en el Escritorio, abre la guía en tu idioma y te pregunta si quieres iniciar el mod.
@@ -65,7 +65,8 @@ No interfiere con las teclas de NVDA (`Insert`, `Bloq Mayús`), `Shift` ni `Cont
 ## Detalles útiles
 
 - Incluye un **Tutorial guiado paso a paso** (sin perder ni gastar batería) y una **Práctica de oficina** con sonidos estéreo propios.
-- En **Opciones** puedes ajustar motor de voz (NVDA / SAPI), volumen de avisos, vibración, nivel de detalle, subtítulos, idioma (ES/EN), teclas y ver el historial de muertes con consejos.
+- En **Opciones** puedes ajustar motor de voz (NVDA / SAPI), volumen de avisos, vibración, nivel de detalle, subtítulos, idioma (12 idiomas, inglés predeterminado), teclas y ver el historial de muertes con consejos.
+- Las traducciones de la comunidad están en `locales/*.json` (alemán, árabe, chino simplificado, español neutro, francés, inglés, italiano, polaco, portugués de Brasil, ruso, serbio y vietnamita). Consulta [TRANSLATING.md](TRANSLATING.md) para agregar o mejorar un idioma.
 - Las llamadas de las noches 1 a 5 tienen subtítulos sincronizados con la voz (comienzan después de los tonos), se pausan con el juego y se activan o desactivan en **Opciones → Narración** o desde pausa.
 - Al abrir el monitor anuncia directamente la cámara actual (sin decir *"Monitor abierto"*) y si hay animatrónicos los nombra primero (por ejemplo: *"Freddy, Bonnie y Chica en el escenario, cámara 1A"*).
 

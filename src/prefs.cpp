@@ -1,4 +1,5 @@
 #include "prefs.h"
+#include "locale.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -18,23 +19,23 @@ void KeyBindings::resetDefaults() {
 
 const std::vector<KeybindSpec>& keybindSpecs() {
     static const std::vector<KeybindSpec> kSpecs = {
-        { "key_look_left",      "Mirar a la izquierda / cámara anterior", "Look left / previous camera", &KeyBindings::lookLeft },
-        { "key_look_right",     "Mirar a la derecha / cámara siguiente",  "Look right / next camera",    &KeyBindings::lookRight },
-        { "key_look_center",    "Mirar al centro / repetir cámara",       "Look center / repeat camera", &KeyBindings::lookCenter },
-        { "key_toggle_monitor", "Abrir o cerrar el monitor de cámaras",   "Toggle camera monitor",       &KeyBindings::toggleMonitor },
-        { "key_door",           "Abrir o cerrar la puerta actual",        "Toggle current door",         &KeyBindings::door },
-        { "key_light",          "Encender la luz actual (mantener presionada)", "Turn on current light (hold)", &KeyBindings::light },
-        { "key_mute_call",      "Mutear o colgar la llamada",             "Mute or hang up call",        &KeyBindings::muteCall },
-        { "key_query_time",     "Consultar la hora",                      "Check time",                  &KeyBindings::queryTime },
-        { "key_query_power",    "Consultar la batería y consumo",         "Check power and usage",       &KeyBindings::queryPower },
-        { "key_query_status",   "Resumen de estado",                      "Status summary",              &KeyBindings::queryStatus },
-        { "key_describe_scene", "Describir vista actual",                 "Describe current view",       &KeyBindings::describeScene },
-        { "key_call_transcript","Leer llamada completa",                  "Read full call",              &KeyBindings::callTranscript },
-        { "key_tactical_hint",  "Consejo táctico",                        "Tactical hint",               &KeyBindings::tacticalHint },
-        { "key_honk_nose",      "Tocar la nariz de Freddy",               "Honk Freddy's nose",          &KeyBindings::honkNose },
-        { "key_repeat",         "Repetir último aviso",                   "Repeat last announcement",    &KeyBindings::repeat },
-        { "key_help",           "Ayuda rápida de controles",              "Quick controls help",         &KeyBindings::help },
-        { "key_pause",          "Pausa",                                  "Pause",                       &KeyBindings::pause },
+        { "key_look_left",       "keybind.look_left",       &KeyBindings::lookLeft },
+        { "key_look_right",      "keybind.look_right",      &KeyBindings::lookRight },
+        { "key_look_center",     "keybind.look_center",     &KeyBindings::lookCenter },
+        { "key_toggle_monitor",  "keybind.toggle_monitor",  &KeyBindings::toggleMonitor },
+        { "key_door",            "keybind.door",            &KeyBindings::door },
+        { "key_light",           "keybind.light",           &KeyBindings::light },
+        { "key_mute_call",       "keybind.mute_call",       &KeyBindings::muteCall },
+        { "key_query_time",      "keybind.query_time",      &KeyBindings::queryTime },
+        { "key_query_power",     "keybind.query_power",     &KeyBindings::queryPower },
+        { "key_query_status",    "keybind.query_status",    &KeyBindings::queryStatus },
+        { "key_describe_scene",  "keybind.describe_scene",  &KeyBindings::describeScene },
+        { "key_call_transcript", "keybind.call_transcript", &KeyBindings::callTranscript },
+        { "key_tactical_hint",   "keybind.tactical_hint",   &KeyBindings::tacticalHint },
+        { "key_honk_nose",       "keybind.honk_nose",       &KeyBindings::honkNose },
+        { "key_repeat",          "keybind.repeat",          &KeyBindings::repeat },
+        { "key_help",            "keybind.help",            &KeyBindings::help },
+        { "key_pause",           "keybind.pause",           &KeyBindings::pause },
     };
     return kSpecs;
 }
@@ -63,27 +64,27 @@ bool isReservedRebindVk(uint32_t vk) {
     }
 }
 
-std::string vkToDisplayName(uint32_t vk, bool english) {
+std::string vkToDisplayName(uint32_t vk, const std::string& lang) {
     switch (vk) {
-    case VK_LEFT:   return english ? "Left Arrow" : "Flecha Izquierda";
-    case VK_RIGHT:  return english ? "Right Arrow" : "Flecha Derecha";
-    case VK_UP:     return english ? "Up Arrow" : "Flecha Arriba";
-    case VK_DOWN:   return english ? "Down Arrow" : "Flecha Abajo";
-    case VK_SPACE:  return english ? "Space" : "Espacio";
-    case VK_RETURN: return "Enter";
-    case VK_TAB:    return "Tab";
-    case VK_ESCAPE: return "Escape";
-    case VK_BACK:   return english ? "Backspace" : "Retroceso";
-    case VK_DELETE: return english ? "Delete" : "Suprimir";
-    case VK_HOME:   return english ? "Home" : "Inicio";
-    case VK_END:    return english ? "End" : "Fin";
-    case VK_PRIOR:  return english ? "Page Up" : "Re Pág";
-    case VK_NEXT:   return english ? "Page Down" : "Av Pág";
-    case VK_OEM_MINUS: return english ? "Minus" : "Guion";
-    case VK_OEM_PLUS:  return english ? "Plus" : "Más";
-    case VK_OEM_COMMA: return english ? "Comma" : "Coma";
-    case VK_OEM_PERIOD:return english ? "Period" : "Punto";
-    case VK_OEM_4:     return english ? "Open Bracket" : "Llave/Comilla";
+    case VK_LEFT:       return tr(lang, "key.left_arrow", "Left Arrow");
+    case VK_RIGHT:      return tr(lang, "key.right_arrow", "Right Arrow");
+    case VK_UP:         return tr(lang, "key.up_arrow", "Up Arrow");
+    case VK_DOWN:       return tr(lang, "key.down_arrow", "Down Arrow");
+    case VK_SPACE:      return tr(lang, "key.space", "Space");
+    case VK_RETURN:     return "Enter";
+    case VK_TAB:        return "Tab";
+    case VK_ESCAPE:     return "Escape";
+    case VK_BACK:       return tr(lang, "key.backspace", "Backspace");
+    case VK_DELETE:     return tr(lang, "key.delete", "Delete");
+    case VK_HOME:       return tr(lang, "key.home", "Home");
+    case VK_END:        return tr(lang, "key.end", "End");
+    case VK_PRIOR:      return tr(lang, "key.page_up", "Page Up");
+    case VK_NEXT:       return tr(lang, "key.page_down", "Page Down");
+    case VK_OEM_MINUS:  return tr(lang, "key.minus", "Minus");
+    case VK_OEM_PLUS:   return tr(lang, "key.plus", "Plus");
+    case VK_OEM_COMMA:  return tr(lang, "key.comma", "Comma");
+    case VK_OEM_PERIOD: return tr(lang, "key.period", "Period");
+    case VK_OEM_4:      return tr(lang, "key.open_bracket", "Open Bracket");
     default:
         break;
     }
@@ -94,7 +95,7 @@ std::string vkToDisplayName(uint32_t vk, bool english) {
         return std::string(1, static_cast<char>(vk));
     }
     if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
-        return (english ? "Numpad " : "Teclado numérico ") + std::to_string(vk - VK_NUMPAD0);
+        return trf(lang, "key.numpad", {{"n", std::to_string(vk - VK_NUMPAD0)}}, "Numpad {n}");
     }
     UINT scan = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
     if (scan != 0) {
@@ -109,7 +110,7 @@ std::string vkToDisplayName(uint32_t vk, bool english) {
             }
         }
     }
-    return (english ? "Key " : "Tecla ") + std::to_string(vk);
+    return trf(lang, "key.generic", {{"n", std::to_string(vk)}}, "Key {n}");
 }
 
 void Prefs::reset() {
@@ -155,7 +156,11 @@ bool Prefs::load(const std::string& path) {
         std::string k = trim(line.substr(0, eq));
         std::string v = trim(line.substr(eq + 1));
         if (k == "reader_enabled") readerEnabled = (v != "0");
-        else if (k == "lang") english = (v == "en" || v == "1");
+        else if (k == "lang") {
+            if (v == "1") lang = "en";
+            else if (v == "0") lang = "es";
+            else if (!v.empty()) lang = v;
+        }
         else if (k == "detail") detail = std::clamp(std::atoi(v.c_str()), 0, 2);
         else if (k == "narr_cameras") narrCameras = (v != "0");
         else if (k == "narr_doors") narrDoors = (v != "0");
@@ -189,7 +194,7 @@ bool Prefs::save(const std::string& path) const {
     if (!out.is_open()) return false;
     out << "[fnaf_access_win]\n";
     out << "reader_enabled=" << (readerEnabled ? 1 : 0) << "\n";
-    out << "lang=" << (english ? "en" : "es") << "\n";
+    out << "lang=" << lang << "\n";
     out << "detail=" << detail << "\n";
     out << "narr_cameras=" << (narrCameras ? 1 : 0) << "\n";
     out << "narr_doors=" << (narrDoors ? 1 : 0) << "\n";

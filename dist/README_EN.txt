@@ -16,7 +16,7 @@ Requirements
 
 Installation
 ------------
-1. Run FNAF_Access_Windows_Instalador.exe and pick your language (Spanish or English).
+1. Run FNAF_Access_Windows_Instalador.exe and pick your language (English is default; 12 languages are listed alphabetically).
 2. It looks for the game in the same folder and in Steam automatically. If you keep a portable copy elsewhere, select the .exe via Explorer or paste its path.
 3. If Windows blocks writing to the game folder (e.g., Program Files), it offers to install to %LOCALAPPDATA%\FNAF_Access_Windows\ or retry as Administrator.
 4. At the end it can create a Desktop shortcut, opens this guide, and asks if you want to launch the mod.
@@ -72,7 +72,8 @@ Gamepad (XInput):
 Good to Know
 ------------
 - The main menu includes a guided step-by-step tutorial (no game over, frozen power) and an office practice simulator with its own stereo sounds.
-- Options lets you tweak narrator engine (NVDA / SAPI), cue volume, vibration, detail level, subtitles, language (ES/EN), keybinds, and check death history with tips.
+- Options lets you tweak narrator engine (NVDA / SAPI), cue volume, vibration, detail level, subtitles, language (12 languages, English default), keybinds, and check death history with tips.
+- All translations live in the locales\ folder as UTF-8 JSON files (Arabic, Chinese Simplified, English, French, German, Italian, Polish, Portuguese Brazil, Russian, Serbian, neutral Spanish, Vietnamese). You can add or edit languages without recompiling — see TRANSLATING.md on GitHub.
 - Nights 1-5 phone calls have subtitles synced to when the voice actually starts (after the rings). They pause with the game and can be toggled in Options -> Narration or the pause menu.
 - Opening the monitor reads the current camera directly (no "Monitor up" prefix), and animatronics are announced first (e.g., "Freddy, Bonnie and Chica on the show stage, camera 1A").
 

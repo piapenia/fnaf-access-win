@@ -1,4 +1,5 @@
 #include "game_bridge.h"
+#include "locale.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -114,16 +115,12 @@ bool SteamProcessBridge::launchSteamGame(int nightNumber,
     (void)foxyAi;
 
     if (exePath_.empty()) {
-        outStatus = prefs_.english
-            ? "Five Nights at Freddy's executable was not found. You can choose it in Options, Game status."
-            : "No se encontró el ejecutable de Five Nights at Freddy's. Puedes elegirlo en Opciones, Estado del juego.";
+        outStatus = tr(prefs_.lang, "bridge.exe_not_found");
         return false;
     }
 
     if (isGameRunning()) {
-        outStatus = prefs_.english
-            ? "Five Nights at Freddy's is already running. Connecting accessible narrator..."
-            : "Five Nights at Freddy's ya está abierto. Conectando el narrador accesible...";
+        outStatus = tr(prefs_.lang, "bridge.already_running");
         return true;
     }
 
@@ -150,9 +147,7 @@ bool SteamProcessBridge::launchSteamGame(int nightNumber,
         &pi);
 
     if (!ok) {
-        outStatus = prefs_.english
-            ? "Could not start Five Nights at Freddy's from Steam."
-            : "No se pudo iniciar Five Nights at Freddy's desde Steam.";
+        outStatus = tr(prefs_.lang, "bridge.launch_failed");
         return false;
     }
 
@@ -162,23 +157,13 @@ bool SteamProcessBridge::launchSteamGame(int nightNumber,
 
     bool customExe = !prefs_.steamExePath.empty();
     if (customNight) {
-        outStatus = prefs_.english
-            ? (customExe ? "Starting Five Nights at Freddy's from configured path for Custom Night. Connecting accessible narrator..."
-                         : "Starting Steam Five Nights at Freddy's for Custom Night. Connecting accessible narrator...")
-            : (customExe ? "Iniciando Five Nights at Freddy's desde la ruta configurada para la noche personalizada. Conectando el narrador accesible..."
-                         : "Iniciando Five Nights at Freddy's de Steam para la noche personalizada. Conectando el narrador accesible...");
+        outStatus = tr(prefs_.lang, customExe ? "bridge.start_custom_cfg" : "bridge.start_custom_steam");
     } else if (nightNumber <= 1) {
-        outStatus = prefs_.english
-            ? (customExe ? "Starting Five Nights at Freddy's from configured path for a new game. Connecting accessible narrator..."
-                         : "Starting Steam Five Nights at Freddy's for a new game. Connecting accessible narrator...")
-            : (customExe ? "Iniciando Five Nights at Freddy's desde la ruta configurada para nueva partida. Conectando el narrador accesible..."
-                         : "Iniciando Five Nights at Freddy's de Steam para nueva partida. Conectando el narrador accesible...");
+        outStatus = tr(prefs_.lang, customExe ? "bridge.start_new_cfg" : "bridge.start_new_steam");
     } else {
-        outStatus = prefs_.english
-            ? (customExe ? ("Starting Five Nights at Freddy's from configured path (night " + std::to_string(nightNumber) + "). Connecting accessible narrator...")
-                         : ("Starting Steam Five Nights at Freddy's (night " + std::to_string(nightNumber) + "). Connecting accessible narrator..."))
-            : (customExe ? ("Iniciando Five Nights at Freddy's desde la ruta configurada (noche " + std::to_string(nightNumber) + "). Conectando el narrador accesible...")
-                         : ("Iniciando Five Nights at Freddy's de Steam (noche " + std::to_string(nightNumber) + "). Conectando el narrador accesible..."));
+        outStatus = trf(prefs_.lang,
+                        customExe ? "bridge.start_night_cfg" : "bridge.start_night_steam",
+                        {{"night", std::to_string(nightNumber)}});
     }
     return true;
 }
