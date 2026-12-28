@@ -16,7 +16,7 @@ Voraussetzungen
 
 Installation
 ------------
-1. Starte FNAF_Access_Windows_Instalador.exe und wähle deine Sprache (Englisch ist Standard; 12 Sprachen sind alphabetisch aufgeführt).
+1. Starte FNAF_Access_Windows_Installer.exe und wähle deine Sprache (Englisch ist Standard; 12 Sprachen sind alphabetisch aufgeführt).
 2. Das Programm sucht automatisch im selben Ordner und in Steam nach dem Spiel. Wenn du eine portable Kopie an einem anderen Ort hast, wähle die .exe-Datei über den Explorer aus oder füge ihren Pfad ein.
 3. Wenn Windows das Schreiben in den Spielordner blockiert (z. B. unter Programme), bietet es an, in %LOCALAPPDATA%\FNAF_Access_Windows\ zu installieren oder es als Administrator erneut zu versuchen.
 4. Am Ende kann eine Desktop-Verknüpfung erstellt werden, dieses Benutzerhandbuch wird geöffnet und du wirst gefragt, ob du den Mod starten möchtest.

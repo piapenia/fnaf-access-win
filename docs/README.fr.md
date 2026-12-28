@@ -33,9 +33,9 @@ Ce dépôt n'inclut pas les fichiers originaux du jeu. Vous devez disposer de vo
 
 ## Installation
 
-Téléchargez `FNAF_Access_Windows_Instalador.exe` depuis la [version v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([téléchargement direct](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Instalador.exe)), puis :
+Téléchargez `FNAF_Access_Windows_Installer.exe` depuis la [version v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([téléchargement direct](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), puis :
 
-1. Lancez `FNAF_Access_Windows_Instalador.exe` et choisissez votre langue (l'anglais est sélectionné par défaut ; les 12 langues sont classées par ordre alphabétique).
+1. Lancez `FNAF_Access_Windows_Installer.exe` et choisissez votre langue (l'anglais est sélectionné par défaut ; les 12 langues sont classées par ordre alphabétique).
 2. L'installateur détecte automatiquement le jeu dans le même dossier ou via Steam. Pour une copie portable située ailleurs, sélectionnez le fichier `.exe` ou collez son chemin.
 3. Si l'écriture dans le dossier du jeu est bloquée (par exemple dans Program Files), il propose d'installer dans `%LOCALAPPDATA%\FNAF_Access_Windows\` ou de relancer en tant qu'administrateur.
 4. À la fin, il peut créer un raccourci sur le Bureau, ouvre le guide dans la langue choisie et vous propose de lancer le mod.
@@ -93,7 +93,7 @@ build.bat
 build\fnaf_access_win.exe --self-test
 
 build_installer.bat
-dist\FNAF_Access_Windows_Instalador.exe --self-test
+dist\FNAF_Access_Windows_Installer.exe --self-test
 ```
 
 ## Liens et crédits

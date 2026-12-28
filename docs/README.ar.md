@@ -33,9 +33,9 @@
 
 ## التثبيت
 
-نزّل ملف `FNAF_Access_Windows_Instalador.exe` من [الإصدار v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([تنزيل مباشر](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Instalador.exe))، ثم:
+نزّل ملف `FNAF_Access_Windows_Installer.exe` من [الإصدار v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([تنزيل مباشر](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe))، ثم:
 
-1. شغّل `FNAF_Access_Windows_Instalador.exe` واختر لغتك (الإنجليزية محددة افتراضياً؛ وتُعرض 12 لغة مرتبة أبجدياً).
+1. شغّل `FNAF_Access_Windows_Installer.exe` واختر لغتك (الإنجليزية محددة افتراضياً؛ وتُعرض 12 لغة مرتبة أبجدياً).
 2. يكتشف المثبّت اللعبة تلقائياً في المجلد نفسه أو عبر Steam. للنسخ المحمولة في مجلد آخر، اختر ملف `.exe` أو الصق المسار.
 3. إذا مُنعت الكتابة في مجلد اللعبة (مثل Program Files)، يقترح المثبّت التثبيت في `%LOCALAPPDATA%\FNAF_Access_Windows\` أو إعادة التشغيل كمسؤول.
 4. في النهاية يمكنك إنشاء اختصار على سطح المكتب، وفتح الدليل باللغة التي اخترتها، وتشغيل التعديل مباشرة.
@@ -93,7 +93,7 @@ build.bat
 build\fnaf_access_win.exe --self-test
 
 build_installer.bat
-dist\FNAF_Access_Windows_Instalador.exe --self-test
+dist\FNAF_Access_Windows_Installer.exe --self-test
 ```
 
 ## الروابط والشكر والتقدير

@@ -16,7 +16,7 @@ FNAF Access Windows 版
 
 安装步骤
 --------
-1. 运行 FNAF_Access_Windows_Instalador.exe 并选择你的语言（默认英语；共 12 种语言按字母顺序排列）。
+1. 运行 FNAF_Access_Windows_Installer.exe 并选择你的语言（默认英语；共 12 种语言按字母顺序排列）。
 2. 安装程序会自动在当前文件夹和 Steam 中查找游戏。如果你的绿色便携版存放在其他位置，可通过资源管理器选择 .exe 文件或粘贴其路径。
 3. 如果 Windows 阻止向游戏文件夹写入（例如 Program Files），安装程序会提供安装到 %LOCALAPPDATA%\FNAF_Access_Windows\ 或以管理员身份重试的选项。
 4. 安装完成后，它可以创建桌面快捷方式、打开本用户指南，并询问是否立即启动模组。

@@ -26,6 +26,7 @@ PAYLOAD_FILES = (
 
 IGNORED_EXES = {
     "fnaf_access_win.exe",
+    "fnaf_access_windows_installer.exe",
     "fnaf_access_windows_instalador.exe",
     "unins000.exe",
 }

@@ -19,7 +19,7 @@ if not exist "%PYI%" (
 )
 
 "%PYI%" --noconfirm --clean --onefile --windowed ^
-  --name FNAF_Access_Windows_Instalador ^
+  --name FNAF_Access_Windows_Installer ^
   --distpath "%~dp0dist" ^
   --workpath "%~dp0build_pyinstaller" ^
   --specpath "%~dp0build_pyinstaller" ^
@@ -37,4 +37,4 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo Installer Build OK: dist\FNAF_Access_Windows_Instalador.exe
+echo Installer Build OK: dist\FNAF_Access_Windows_Installer.exe

@@ -33,9 +33,9 @@ Kho lưu trữ này không bao gồm các tệp gốc của trò chơi. Bạn c�
 
 ## Cài đặt
 
-Tải xuống `FNAF_Access_Windows_Instalador.exe` từ [Bản phát hành v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([tải trực tiếp](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Instalador.exe)), sau đó:
+Tải xuống `FNAF_Access_Windows_Installer.exe` từ [Bản phát hành v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([tải trực tiếp](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), sau đó:
 
-1. Chạy `FNAF_Access_Windows_Instalador.exe` và chọn ngôn ngữ của bạn (mặc định chọn tiếng Anh; 12 ngôn ngữ được liệt kê theo thứ tự bảng chữ cái).
+1. Chạy `FNAF_Access_Windows_Installer.exe` và chọn ngôn ngữ của bạn (mặc định chọn tiếng Anh; 12 ngôn ngữ được liệt kê theo thứ tự bảng chữ cái).
 2. Trình cài đặt tự động tìm trò chơi trong cùng thư mục hoặc qua Steam. Với bản di động ở thư mục khác, hãy chọn tệp `.exe` hoặc dán đường dẫn.
 3. Nếu quyền ghi vào thư mục trò chơi bị chặn (ví dụ: Program Files), trình cài đặt sẽ đề xuất cài vào `%LOCALAPPDATA%\FNAF_Access_Windows\` hoặc chạy lại với quyền Quản trị viên.
 4. Khi hoàn tất, trình cài đặt có thể tạo lối tắt trên Màn hình nền, mở hướng dẫn bằng ngôn ngữ bạn đã chọn và cho phép bạn khởi chạy bản mod.
@@ -93,7 +93,7 @@ build.bat
 build\fnaf_access_win.exe --self-test
 
 build_installer.bat
-dist\FNAF_Access_Windows_Instalador.exe --self-test
+dist\FNAF_Access_Windows_Installer.exe --self-test
 ```
 
 ## Liên kết & Ghi công

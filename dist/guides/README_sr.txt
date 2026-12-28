@@ -16,7 +16,7 @@ Zahtevi
 
 Instalacija
 -----------
-1. Pokreni FNAF_Access_Windows_Instalador.exe i izaberi svoj jezik (engleski je podrazumevan; 12 jezika je poređano abecednim redom).
+1. Pokreni FNAF_Access_Windows_Installer.exe i izaberi svoj jezik (engleski je podrazumevan; 12 jezika je poređano abecednim redom).
 2. Instaler automatski traži igru u istoj fascikli i na Steam-u. Ako imaš prenosivu kopiju na drugom mestu, izaberi .exe datoteku kroz Explorer ili nalepi njenu putanju.
 3. Ako Windows blokira upis u fasciklu igre (npr. Program Files), ponudiće instalaciju u %LOCALAPPDATA%\FNAF_Access_Windows\ ili ponovni pokušaj kao administrator.
 4. Na kraju može da napravi prečicu na radnoj površini, otvara ovo uputstvo i pita da li želiš da pokreneš mod.

@@ -33,9 +33,9 @@ Ovaj repozitorijum ne sadrži originalne datoteke igre. Potrebna ti je sopstvena
 
 ## Instalacija
 
-Preuzmi `FNAF_Access_Windows_Instalador.exe` sa stranice [Izdanje v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([direktno preuzimanje](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Instalador.exe)), a zatim:
+Preuzmi `FNAF_Access_Windows_Installer.exe` sa stranice [Izdanje v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([direktno preuzimanje](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), a zatim:
 
-1. Pokreni `FNAF_Access_Windows_Instalador.exe` i izaberi svoj jezik (podrazumevano je izabran engleski; 12 jezika je poređano abecednim redom).
+1. Pokreni `FNAF_Access_Windows_Installer.exe` i izaberi svoj jezik (podrazumevano je izabran engleski; 12 jezika je poređano abecednim redom).
 2. Instaler automatski pronalazi igru u istoj fascikli ili putem Steam-a. Za prenosive kopije na drugoj lokaciji izaberi `.exe` datoteku ili nalepi putanju.
 3. Ako je upis u fasciklu igre blokiran (npr. Program Files), ponudiće instalaciju u `%LOCALAPPDATA%\FNAF_Access_Windows\` ili ponovno pokretanje kao administrator.
 4. Na kraju može da napravi prečicu na radnoj površini, otvara uputstvo na izabranom jeziku i omogućava ti da pokreneš mod.
@@ -93,7 +93,7 @@ build.bat
 build\fnaf_access_win.exe --self-test
 
 build_installer.bat
-dist\FNAF_Access_Windows_Instalador.exe --self-test
+dist\FNAF_Access_Windows_Installer.exe --self-test
 ```
 
 ## Veze i zasluge

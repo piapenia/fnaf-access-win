@@ -33,9 +33,9 @@
 
 ## 安装步骤
 
-从 [Release v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) 下载 `FNAF_Access_Windows_Instalador.exe`（[直接下载](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Instalador.exe)），然后：
+从 [Release v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) 下载 `FNAF_Access_Windows_Installer.exe`（[直接下载](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)），然后：
 
-1. 运行 `FNAF_Access_Windows_Instalador.exe` 并选择你的语言（默认选中英语；共 12 种语言按字母顺序排列）。
+1. 运行 `FNAF_Access_Windows_Installer.exe` 并选择你的语言（默认选中英语；共 12 种语言按字母顺序排列）。
 2. 安装程序会自动在当前文件夹或 Steam 中检测游戏。如果你的绿色便携版放在其他位置，请选择 `.exe` 文件或粘贴路径。
 3. 如果系统禁止向游戏文件夹写入（例如 Program Files），安装程序会提供安装到 `%LOCALAPPDATA%\FNAF_Access_Windows\` 或以管理员身份重新运行的选项。
 4. 安装完成后，可选择创建桌面快捷方式、打开所选语言的用户指南，并直接启动模组。
@@ -93,7 +93,7 @@ build.bat
 build\fnaf_access_win.exe --self-test
 
 build_installer.bat
-dist\FNAF_Access_Windows_Instalador.exe --self-test
+dist\FNAF_Access_Windows_Installer.exe --self-test
 ```
 
 ## 链接与鸣谢

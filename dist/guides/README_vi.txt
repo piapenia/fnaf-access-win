@@ -16,7 +16,7 @@ Yêu cầu
 
 Cài đặt
 -------
-1. Chạy FNAF_Access_Windows_Instalador.exe và chọn ngôn ngữ của bạn (mặc định là tiếng Anh; 12 ngôn ngữ được xếp theo thứ tự bảng chữ cái).
+1. Chạy FNAF_Access_Windows_Installer.exe và chọn ngôn ngữ của bạn (mặc định là tiếng Anh; 12 ngôn ngữ được xếp theo thứ tự bảng chữ cái).
 2. Trình cài đặt tự động tìm trò chơi trong cùng thư mục và trong Steam. Nếu bạn giữ bản di động ở nơi khác, hãy chọn tệp .exe qua Explorer hoặc dán đường dẫn của tệp.
 3. Nếu Windows chặn ghi vào thư mục trò chơi (ví dụ: Program Files), trình cài đặt sẽ đề xuất cài vào %LOCALAPPDATA%\FNAF_Access_Windows\ hoặc thử lại với quyền Quản trị viên.
 4. Khi hoàn tất, trình cài đặt có thể tạo lối tắt trên Màn hình nền, mở hướng dẫn này và hỏi bạn có muốn khởi chạy bản mod hay không.
