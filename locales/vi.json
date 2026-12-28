@@ -4,7 +4,7 @@
     "name": "Vietnamese",
     "native_name": "Tiếng Việt",
     "author": "Community translation (Gemini Neon)",
-    "readme_file": "README_EN.txt"
+    "readme_file": "guides/README_vi.txt"
   },
   "strings": {
     "key.left_arrow": "Mũi tên Trái",
@@ -480,7 +480,7 @@
     "installer.status_manual": "Không tự động phát hiện được trò chơi. Hãy chọn tệp .exe hoặc dán đường dẫn.",
     "installer.status_selected": "Đã chọn vị trí. Không có tệp gốc nào của trò chơi bị chỉnh sửa.",
     "installer.opt_shortcut": "Tạo lối tắt trên Màn hình nền",
-    "installer.opt_readme": "Mở hướng dẫn sử dụng (README_EN.txt)",
+    "installer.opt_readme": "Mở hướng dẫn sử dụng (README_vi.txt)",
     "installer.opt_launch": "Khởi chạy FNAF Access Windows khi hoàn tất",
     "installer.install": "Cài đặt",
     "installer.cancel": "Hủy",

@@ -4,7 +4,7 @@
     "name": "Portuguese (Brazil)",
     "native_name": "Português (Brasil)",
     "author": "Community translation (Gemini Neon)",
-    "readme_file": "README_EN.txt"
+    "readme_file": "guides/README_pt-BR.txt"
   },
   "strings": {
     "key.left_arrow": "Seta Esquerda",
@@ -480,7 +480,7 @@
     "installer.status_manual": "Jogo não detectado automaticamente. Escolha o arquivo .exe ou cole o caminho.",
     "installer.status_selected": "Local selecionado. Nenhum arquivo original do jogo é modificado.",
     "installer.opt_shortcut": "Criar atalho na Área de Trabalho",
-    "installer.opt_readme": "Abrir guia do usuário (README_EN.txt)",
+    "installer.opt_readme": "Abrir guia do usuário (README_pt-BR.txt)",
     "installer.opt_launch": "Iniciar o FNAF Access Windows ao concluir",
     "installer.install": "Instalar",
     "installer.cancel": "Cancelar",

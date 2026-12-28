@@ -4,7 +4,7 @@
     "name": "Chinese (Simplified)",
     "native_name": "中文 (简体)",
     "author": "Community translation (Gemini Neon)",
-    "readme_file": "README_EN.txt"
+    "readme_file": "guides/README_zh-CN.txt"
   },
   "strings": {
     "key.left_arrow": "左方向键",
@@ -480,7 +480,7 @@
     "installer.status_manual": "未能自动检测到游戏。请选择 .exe 文件或粘贴路径。",
     "installer.status_selected": "已选择位置。不会修改任何原版游戏文件。",
     "installer.opt_shortcut": "创建桌面快捷方式",
-    "installer.opt_readme": "打开用户指南 (README_EN.txt)",
+    "installer.opt_readme": "打开用户指南 (README_zh-CN.txt)",
     "installer.opt_launch": "完成后启动 FNAF Access Windows",
     "installer.install": "安装",
     "installer.cancel": "取消",

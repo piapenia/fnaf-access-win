@@ -111,6 +111,17 @@ def resolve_locales_dir() -> str:
     return os.path.join(repo_root, "locales")
 
 
+def resolve_guides_dir() -> str:
+    if getattr(sys, "frozen", False):
+        return os.path.join(
+            getattr(sys, "_MEIPASS", os.path.dirname(get_self_exe_path())),
+            "payload",
+            "guides",
+        )
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(repo_root, "dist", "guides")
+
+
 def load_locales() -> tuple[list[dict[str, str]], dict[str, dict[str, str]]]:
     """Load all locale JSON files, sorted alphabetically (A-Z) by meta.name."""
     loc_dir = resolve_locales_dir()
@@ -372,6 +383,20 @@ def extract_payload_to_dir(
                     src_f = os.path.join(src_locales, fname)
                     if os.path.isfile(src_f):
                         shutil.copyfile(src_f, os.path.join(dst_locales, fname))
+        except OSError as exc:
+            return False, str(exc), _is_access_denied(exc)
+
+    # Copy all translated plain-text guides into <install_dir>\guides\
+    src_guides = resolve_guides_dir()
+    if os.path.isdir(src_guides):
+        dst_guides = os.path.join(install_dir, "guides")
+        try:
+            os.makedirs(dst_guides, exist_ok=True)
+            for fname in os.listdir(src_guides):
+                if fname.lower().endswith(".txt"):
+                    src_g = os.path.join(src_guides, fname)
+                    if os.path.isfile(src_g):
+                        shutil.copyfile(src_g, os.path.join(dst_guides, fname))
         except OSError as exc:
             return False, str(exc), _is_access_denied(exc)
 
@@ -725,7 +750,7 @@ class InstallerFrame(wx.Frame):
         opened_readme = False
         if self.chk_readme.GetValue():
             readme_name = t.get("readme_file", "README_EN.txt")
-            readme_path = os.path.join(install_dir, readme_name)
+            readme_path = os.path.join(install_dir, *readme_name.replace("\\", "/").split("/"))
             if not os.path.isfile(readme_path):
                 readme_path = os.path.join(install_dir, "README_EN.txt")
             if os.path.isfile(readme_path):
@@ -821,11 +846,42 @@ def run_self_test() -> int:
         print_safe(f"[FAIL] Locale list check failed: {codes}")
         failures += 1
 
-    # 3. Verify path resolution, payload + locales/*.json extraction, and INI preservation.
+    # 2b. Verify all 10 translated guides exist, have no UTF-8 BOM, and contain creator + donation links.
+    guides_dir = resolve_guides_dir()
+    expected_guide_codes = [m["code"] for m in LOCALES_META if m["code"] not in ("en", "es")]
+    guides_ok = os.path.isdir(guides_dir) and len(expected_guide_codes) == 10
+    if guides_ok:
+        for gcode in expected_guide_codes:
+            gpath = os.path.join(guides_dir, f"README_{gcode}.txt")
+            if not os.path.isfile(gpath):
+                print_safe(f"[FAIL] Missing translated guide: {gpath}")
+                guides_ok = False
+                continue
+            raw_g = open(gpath, "rb").read()
+            if raw_g.startswith(b"\xef\xbb\xbf"):
+                print_safe(f"[FAIL] Translated guide has UTF-8 BOM: {gpath}")
+                guides_ok = False
+                continue
+            gtext = raw_g.decode("utf-8", errors="replace")
+            if (
+                "Pía BlindAudioGamer" not in gtext
+                or "paypal.me/blindaudiogamer" not in gtext
+                or "link.mercadopago.com.ar/piatecno" not in gtext
+            ):
+                print_safe(f"[FAIL] Translated guide missing creator or donation links: {gpath}")
+                guides_ok = False
+    if guides_ok:
+        print_safe(f"[PASS] All 10 translated guides verified (UTF-8 no BOM + donation links).")
+    else:
+        print_safe("[FAIL] Translated guides verification failed.")
+        failures += 1
+
+    # 3. Verify path resolution, payload + locales/*.json + guides/*.txt extraction, and INI preservation.
     tmp_root = tempfile.mkdtemp(prefix="_fnaf_inst_test_")
     resolve_ok = False
     extract_ok = False
     locales_copied_ok = False
+    guides_copied_ok = False
     ini_ok = False
     try:
         accent_dir = os.path.join(tmp_root, "Prueba Ñáéíóú")
@@ -864,6 +920,10 @@ def run_self_test() -> int:
             locales_copied_ok = os.path.isdir(dst_loc_dir) and all(
                 os.path.isfile(os.path.join(dst_loc_dir, f"{code}.json")) for code in codes
             )
+            guides_copied_ok = all(
+                os.path.isfile(os.path.join(accent_dir, *m["readme_file"].replace("\\", "/").split("/")))
+                for m in LOCALES_META
+            )
             with open(ini_path, "r", encoding="utf-8") as f:
                 ini_data = f.read()
             ini_ok = (
@@ -891,11 +951,11 @@ def run_self_test() -> int:
         print_safe("[FAIL] resolve_user_input_path check failed.")
         failures += 1
 
-    if extract_ok and locales_copied_ok and ini_ok:
-        print_safe("[PASS] Payload + 12 locales extraction and INI preservation verified.")
+    if extract_ok and locales_copied_ok and guides_copied_ok and ini_ok:
+        print_safe("[PASS] Payload + 12 locales + all 12 readme guides extraction and INI preservation verified.")
     else:
         print_safe(
-            f"[FAIL] Extraction/INI check failed: extract={extract_ok} locales={locales_copied_ok} ini={ini_ok}"
+            f"[FAIL] Extraction/INI check failed: extract={extract_ok} locales={locales_copied_ok} guides={guides_copied_ok} ini={ini_ok}"
         )
         failures += 1
 

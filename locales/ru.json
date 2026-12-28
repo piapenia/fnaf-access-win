@@ -4,7 +4,7 @@
     "name": "Russian",
     "native_name": "Русский",
     "author": "Community translation (Gemini Neon)",
-    "readme_file": "README_EN.txt"
+    "readme_file": "guides/README_ru.txt"
   },
   "strings": {
     "key.left_arrow": "Стрелка влево",
@@ -480,7 +480,7 @@
     "installer.status_manual": "Игра не обнаружена автоматически. Выберите файл .exe или вставьте путь.",
     "installer.status_selected": "Расположение выбрано. Оригинальные файлы игры не изменяются.",
     "installer.opt_shortcut": "Создать ярлык на рабочем столе",
-    "installer.opt_readme": "Открыть руководство пользователя (README_EN.txt)",
+    "installer.opt_readme": "Открыть руководство пользователя (README_ru.txt)",
     "installer.opt_launch": "Запустить FNAF Access Windows после завершения",
     "installer.install": "Установить",
     "installer.cancel": "Отмена",

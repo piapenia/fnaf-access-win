@@ -4,7 +4,7 @@
     "name": "French",
     "native_name": "Français",
     "author": "Community translation (Gemini Neon)",
-    "readme_file": "README_EN.txt"
+    "readme_file": "guides/README_fr.txt"
   },
   "strings": {
     "key.left_arrow": "Flèche gauche",
@@ -480,7 +480,7 @@
     "installer.status_manual": "Jeu non détecté automatiquement. Choisissez le fichier .exe ou collez le chemin.",
     "installer.status_selected": "Emplacement sélectionné. Aucun fichier original du jeu n'est modifié.",
     "installer.opt_shortcut": "Créer un raccourci sur le Bureau",
-    "installer.opt_readme": "Ouvrir le guide d'utilisation (README_EN.txt)",
+    "installer.opt_readme": "Ouvrir le guide d'utilisation (README_fr.txt)",
     "installer.opt_launch": "Lancer FNAF Access Windows à la fin",
     "installer.install": "Installer",
     "installer.cancel": "Annuler",

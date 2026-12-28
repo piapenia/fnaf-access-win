@@ -1,6 +1,22 @@
 # FNAF Access for Windows
 
-[Leer en Español](README.es.md)
+<details>
+<summary>Change language (12 languages)</summary>
+
+- [Arabic — العربية](docs/README.ar.md)
+- [Chinese (Simplified) — 中文 (简体)](docs/README.zh-CN.md)
+- **English** (current)
+- [French — Français](docs/README.fr.md)
+- [German — Deutsch](docs/README.de.md)
+- [Italian — Italiano](docs/README.it.md)
+- [Polish — Polski](docs/README.pl.md)
+- [Portuguese (Brazil) — Português (Brasil)](docs/README.pt-BR.md)
+- [Russian — Русский](docs/README.ru.md)
+- [Serbian — Srpski](docs/README.sr.md)
+- [Spanish — Español](README.es.md)
+- [Vietnamese — Tiếng Việt](docs/README.vi.md)
+
+</details>
 
 Accessible adaptation of **Five Nights at Freddy's (1)** for Windows by **Pía BlindAudioGamer**, designed for screen-reader, keyboard, and XInput gamepad play.
 
@@ -17,7 +33,7 @@ This repository does not include original game files. You need your own Windows 
 
 ## Installation
 
-Download `FNAF_Access_Windows_Instalador.exe` from the [Releases](https://github.com/piapenia/fnaf-access-win/releases) page, then:
+Download `FNAF_Access_Windows_Instalador.exe` from [Release v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([direct download](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Instalador.exe)), then:
 
 1. Run `FNAF_Access_Windows_Instalador.exe` and choose your language (English is selected by default; 12 languages are listed alphabetically).
 2. It detects the game automatically in the same folder or via Steam. For portable copies elsewhere, pick the `.exe` or paste the path.

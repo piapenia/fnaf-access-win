@@ -4,7 +4,7 @@
     "name": "Serbian",
     "native_name": "Srpski",
     "author": "Community translation (Gemini Neon)",
-    "readme_file": "README_EN.txt"
+    "readme_file": "guides/README_sr.txt"
   },
   "strings": {
     "key.left_arrow": "Strelica levo",
@@ -480,7 +480,7 @@
     "installer.status_manual": "Igra nije automatski pronađena. Izaberi .exe datoteku ili nalepi putanju.",
     "installer.status_selected": "Lokacija je izabrana. Nijedna originalna datoteka igre se ne menja.",
     "installer.opt_shortcut": "Napravi prečicu na radnoj površini",
-    "installer.opt_readme": "Otvori uputstvo za korišćenje (README_EN.txt)",
+    "installer.opt_readme": "Otvori uputstvo za korišćenje (README_sr.txt)",
     "installer.opt_launch": "Pokreni FNAF Access Windows po završetku",
     "installer.install": "Instaliraj",
     "installer.cancel": "Otkaži",

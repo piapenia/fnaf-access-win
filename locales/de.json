@@ -4,7 +4,7 @@
     "name": "German",
     "native_name": "Deutsch",
     "author": "Community translation (Gemini Neon)",
-    "readme_file": "README_EN.txt"
+    "readme_file": "guides/README_de.txt"
   },
   "strings": {
     "key.left_arrow": "Pfeil links",
@@ -480,7 +480,7 @@
     "installer.status_manual": "Spiel nicht automatisch erkannt. Wähle die .exe-Datei aus oder füge den Pfad ein.",
     "installer.status_selected": "Speicherort ausgewählt. Keine Originaldateien des Spiels werden verändert.",
     "installer.opt_shortcut": "Desktop-Verknüpfung erstellen",
-    "installer.opt_readme": "Benutzerhandbuch öffnen (README_EN.txt)",
+    "installer.opt_readme": "Benutzerhandbuch öffnen (README_de.txt)",
     "installer.opt_launch": "FNAF Access Windows nach Abschluss starten",
     "installer.install": "Installieren",
     "installer.cancel": "Abbrechen",

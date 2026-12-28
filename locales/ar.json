@@ -4,7 +4,7 @@
     "name": "Arabic",
     "native_name": "العربية",
     "author": "Community translation (Gemini Neon)",
-    "readme_file": "README_EN.txt"
+    "readme_file": "guides/README_ar.txt"
   },
   "strings": {
     "key.left_arrow": "السهم الأيسر",
@@ -480,7 +480,7 @@
     "installer.status_manual": "لم يتم اكتشاف اللعبة تلقائياً. اختر ملف .exe أو الصق المسار.",
     "installer.status_selected": "تم اختيار الموقع. لا يتم تعديل أي ملفات أصلية للعبة.",
     "installer.opt_shortcut": "إنشاء اختصار على سطح المكتب",
-    "installer.opt_readme": "فتح دليل المستخدم (README_EN.txt)",
+    "installer.opt_readme": "فتح دليل المستخدم (README_ar.txt)",
     "installer.opt_launch": "تشغيل FNAF Access Windows عند الانتهاء",
     "installer.install": "تثبيت",
     "installer.cancel": "إلغاء",
