@@ -169,6 +169,8 @@ private:
     int32_t lastScrollX_ = 0;
     int32_t lastCrfX_ = 800;
     bool centeringActive_ = false;
+    bool needInitialCenter_ = false;
+    int64_t centeringDeadlineMs_ = 0;
     bool paused_ = false;
     bool userMutedCall_ = false;
     bool pendingMuteCall_ = false;

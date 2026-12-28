@@ -463,12 +463,20 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         desiredCamUntilMs_ = 0;
         pendingMonitorDir_ = 0;
         pendingMonitorAtMs_ = 0;
-        desiredLookSide_ = cur_.lookSide;
-        desiredLookUntilMs_ = 0;
+        if (bridge_ && !bridge_->isPractice()) {
+            bridge_->sendLook(0);
+            cur_.lookSide = 0;
+            desiredLookSide_ = 0;
+            desiredLookUntilMs_ = nowMs + 900;
+            lastLookSide_ = 0;
+        } else {
+            desiredLookSide_ = cur_.lookSide;
+            desiredLookUntilMs_ = 0;
+            lastLookSide_ = cur_.lookSide;
+        }
         announcedCallHintForNight_ = false;
         lastCallSubtitle_.clear();
         prevCamDesc_.clear();
-        lastLookSide_ = cur_.lookSide;
         if (bridge_ && bridge_->isTutorial()) {
             msg = tutorialPromptForStep(bridge_->tutorialStep(), false);
             lastTutorialStep_ = bridge_->tutorialStep();
@@ -1070,7 +1078,6 @@ void NightController::requestMonitorState(bool open, int64_t nowMs) {
     }
     int dir = open ? 1 : -1;
     if (pendingMonitorDir_ == dir && (nowMs - pendingMonitorAtMs_) < 550) {
-        AudioCues::playMenuBlip(prefs_.cueVolume);
         return;
     }
     if (!open) {
@@ -1084,7 +1091,6 @@ void NightController::requestMonitorState(bool open, int64_t nowMs) {
     }
     pendingMonitorDir_ = dir;
     pendingMonitorAtMs_ = nowMs;
-    AudioCues::playMenuBlip(prefs_.cueVolume);
     bridge_->sendSetMonitor(open);
 }
 
@@ -1096,7 +1102,6 @@ void NightController::handleDirectCamera(int camIndex, int64_t nowMs) {
     if (cur_.viewing <= 0) return;
     int targetViewing = camIndexToViewing(camIndex);
     if (cur_.viewing == targetViewing && (desiredCamIndex_ < 0 || nowMs >= desiredCamUntilMs_ || desiredCamIndex_ == camIndex)) {
-        AudioCues::playMenuBlip(prefs_.cueVolume);
         sayNight("cam", describeCamera(cur_.viewing, false), Priority::High, nowMs, true);
         return;
     }
@@ -1110,7 +1115,6 @@ void NightController::handleDirectCamera(int camIndex, int64_t nowMs) {
         return;
     }
     lastCamIndex_ = camIndex;
-    AudioCues::playMenuBlip(prefs_.cueVolume);
 }
 
 void NightController::handleContextDoor(int64_t nowMs) {

@@ -303,6 +303,8 @@ bool ClickteamBridge::attach() {
     lastLoggedFrame_ = -1;
     loggedRValInfo_ = false;
     centeringActive_ = false;
+    needInitialCenter_ = false;
+    centeringDeadlineMs_ = 0;
     userMutedCall_ = false;
     pendingMuteCall_ = false;
     sawMuteVisWhilePending_ = false;
@@ -365,6 +367,8 @@ void ClickteamBridge::detach() {
     lastLoggedFrame_ = -1;
     loggedRValInfo_ = false;
     centeringActive_ = false;
+    needInitialCenter_ = false;
+    centeringDeadlineMs_ = 0;
     userMutedCall_ = false;
     pendingMuteCall_ = false;
     sawMuteVisWhilePending_ = false;
@@ -757,8 +761,15 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
         titleStepNextMs_ = 0;
         lastLoggedViewing_ = -1;
         centeringActive_ = false;
+        needInitialCenter_ = false;
+        centeringDeadlineMs_ = 0;
         cancelPendingQueue();
+        if (curFrame == 2 || curFrame == 7 || curFrame == 3) {
+            postMouseEvent(640, kSafePanY, 0);
+        }
         if (curFrame == 3) {
+            needInitialCenter_ = true;
+            lastCrfX_ = 800;
             int keepNight = lastGood_.nightNumber;
             int keepStars = lastGood_.starsCount;
             lastGood_ = NightSnapshot{};
@@ -1099,9 +1110,30 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
             else if (x > 939) out.lookSide = 1;
             else out.lookSide = 0;
 
-            if (centeringActive_ && x >= 740 && x <= 860) {
-                centeringActive_ = false;
-                postMouseEvent(640, kSafePanY, 0);
+            if (needInitialCenter_) {
+                needInitialCenter_ = false;
+                char cbuf[96];
+                std::snprintf(cbuf, sizeof(cbuf), "initial office center: crfX=%d", x);
+                logLine(cbuf);
+                if (x < 740) {
+                    centeringActive_ = true;
+                    centeringDeadlineMs_ = nowMs + 750;
+                    postMouseEvent(1120, kSafePanY, 0);
+                } else if (x > 860) {
+                    centeringActive_ = true;
+                    centeringDeadlineMs_ = nowMs + 750;
+                    postMouseEvent(160, kSafePanY, 0);
+                } else {
+                    postMouseEvent(640, kSafePanY, 0);
+                }
+            }
+
+            if (centeringActive_) {
+                if ((x >= 740 && x <= 860) || (centeringDeadlineMs_ > 0 && nowMs >= centeringDeadlineMs_)) {
+                    centeringActive_ = false;
+                    centeringDeadlineMs_ = 0;
+                    postMouseEvent(640, kSafePanY, 0);
+                }
             }
         }
 
@@ -1305,6 +1337,10 @@ bool ClickteamBridge::sendLook(int side) {
     if (hasDesiredMonitor_ && desiredMonitorOpen_) return true;
     ensureGameForeground();
     centeringActive_ = false;
+    centeringDeadlineMs_ = 0;
+    if (side != 0) {
+        needInitialCenter_ = false;
+    }
     int targetPanX = (side < 0) ? 40 : (side > 0) ? 1240 : 640;
     // Never yank the cursor immediately while a button click is in flight — wait until after release.
     if (mouseButtonDown_ || lastTickMs_ < lastClickEndMs_ + 20) {
@@ -1316,12 +1352,14 @@ bool ClickteamBridge::sendLook(int side) {
         } else {
             if (lastCrfX_ < 740) {
                 centeringActive_ = true;
+                centeringDeadlineMs_ = moveAt + 750;
                 inputQueue_.push_back(PendingInput{ 1120, kSafePanY, 0, moveAt });
-                inputQueue_.push_back(PendingInput{ 640, kSafePanY, 0, moveAt + 360 });
+                inputQueue_.push_back(PendingInput{ 640, kSafePanY, 0, moveAt + 750 });
             } else if (lastCrfX_ > 860) {
                 centeringActive_ = true;
+                centeringDeadlineMs_ = moveAt + 750;
                 inputQueue_.push_back(PendingInput{ 160, kSafePanY, 0, moveAt });
-                inputQueue_.push_back(PendingInput{ 640, kSafePanY, 0, moveAt + 360 });
+                inputQueue_.push_back(PendingInput{ 640, kSafePanY, 0, moveAt + 750 });
             } else {
                 inputQueue_.push_back(PendingInput{ 640, kSafePanY, 0, moveAt });
             }
@@ -1338,12 +1376,14 @@ bool ClickteamBridge::sendLook(int side) {
         // (640, kSafePanY) is a dead zone that stops panning; pan opposite until crfX reaches 740..860.
         if (lastCrfX_ < 740) {
             centeringActive_ = true;
+            centeringDeadlineMs_ = lastTickMs_ + 750;
             postMouseEvent(1120, kSafePanY, 0);
-            queueAction(640, kSafePanY, 0, 360);
+            queueAction(640, kSafePanY, 0, 750);
         } else if (lastCrfX_ > 860) {
             centeringActive_ = true;
+            centeringDeadlineMs_ = lastTickMs_ + 750;
             postMouseEvent(160, kSafePanY, 0);
-            queueAction(640, kSafePanY, 0, 360);
+            queueAction(640, kSafePanY, 0, 750);
         } else {
             postMouseEvent(targetPanX, kSafePanY, 0);
         }
@@ -1355,6 +1395,9 @@ bool ClickteamBridge::sendToggleDoor(int side) {
     if (!isConnected()) return false;
     if (hasDesiredMonitor_ && desiredMonitorOpen_) return true;
     ensureGameForeground();
+    needInitialCenter_ = false;
+    centeringActive_ = false;
+    centeringDeadlineMs_ = 0;
     int lx = side < 0 ? 54 : 1228;
     int ly = side < 0 ? 307 : 323;
     int panX = side < 0 ? 40 : 1240;
@@ -1373,6 +1416,9 @@ bool ClickteamBridge::sendSetLight(int side, bool on) {
     if (!isConnected()) return false;
     if (hasDesiredMonitor_ && desiredMonitorOpen_) return true;
     ensureGameForeground();
+    needInitialCenter_ = false;
+    centeringActive_ = false;
+    centeringDeadlineMs_ = 0;
     hasDesiredLight_ = true;
     desiredLightSide_ = side;
     desiredLightOn_ = on;
@@ -1406,7 +1452,9 @@ bool ClickteamBridge::sendSetMonitor(bool open) {
     if (!open && lastGood_.viewing <= 0 && !hasDesiredMonitor_) return true;
     ensureGameForeground();
     cancelPendingQueue();
+    needInitialCenter_ = false;
     centeringActive_ = false;
+    centeringDeadlineMs_ = 0;
     if (open) {
         hasDesiredLight_ = false;
         lightRetries_ = 0;
@@ -1540,6 +1588,7 @@ bool ClickteamBridge::sendCustomNightStart() {
     ensureGameForeground();
     logLine("sendCustomNightStart: click=(1140,650)");
     queueClick(1140, 650, 0);
+    inputQueue_.push_back(PendingInput{ 640, kSafePanY, 0, lastClickEndMs_ + 30 });
     return true;
 }
 

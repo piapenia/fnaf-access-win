@@ -186,7 +186,7 @@ static int runSimulateLive() {
 
     pump(700, snap);
     bool initOk = (snap.hour == 12 || snap.hour == 0) && snap.powerPercent >= 95 &&
-                  snap.usageBars == 1 && snap.viewing == 0 &&
+                  snap.usageBars == 1 && snap.lookSide == 0 && snap.viewing == 0 &&
                   snap.leftDoor == 0 && snap.rightDoor == 0 &&
                   !snap.lightLeft && !snap.lightRight;
     check("Initial Office state", initOk, snap);
@@ -1630,13 +1630,15 @@ static int runSelfTest() {
             fa::NightSnapshot snap;
             int lightOffCalls = 0;
             int lastLightOffSide = 0;
+            int lookCalls = 0;
+            int lastLookSide = 99;
             bool returnedToMenu = false;
 
             const char* name() const override { return "MockWinLoss"; }
             bool isConnected() const override { return true; }
             bool isPractice() const override { return false; }
             bool readSnapshot(fa::NightSnapshot& out, int64_t) override { out = snap; return true; }
-            bool sendLook(int side) override { snap.lookSide = side; return true; }
+            bool sendLook(int side) override { lookCalls++; lastLookSide = side; snap.lookSide = side; return true; }
             bool sendToggleDoor(int) override { return true; }
             bool sendSetLight(int side, bool on) override {
                 if (!on) { lightOffCalls++; lastLightOffSide = side; }
@@ -1696,17 +1698,22 @@ static int runSelfTest() {
         bool freddyOk = !eFre.empty() && eFre[0].who == "FREDDY" &&
                         nc24.lastAnnouncement().find("Freddy") != std::string::npos;
 
-        // 24d. Held light must reset across night win (3 -> 6 -> 2 -> 3).
+        // 24d. Center start on live night entry + held light reset across night win (3 -> 6 -> 2 -> 3).
         MockWinLossBridge bWin;
         bWin.snap.frame = 3; bWin.snap.nightNumber = 1; bWin.snap.lookSide = -1;
         nc24.start(&bWin, 4000, fa::LaunchIntent::Continue);
+        bool centerLeftOk = (bWin.lookCalls == 1) && (bWin.lastLookSide == 0) && (nc24.snapshot().lookSide == 0);
+        nc24.handleAction(fa::Action::LookLeft, 4020);
+        bool stepLeftOk = (nc24.snapshot().lookSide == -1);
         nc24.handleAction(fa::Action::LightContextDown, 4050);
         bWin.snap.frame = 6; nc24.tick(4100);
         bWin.snap.frame = 2; nc24.tick(4200);
-        bWin.snap.frame = 3; bWin.snap.nightNumber = 2; bWin.snap.lookSide = 0; nc24.tick(4300);
+        bWin.snap.frame = 3; bWin.snap.nightNumber = 2; bWin.snap.lookSide = 1; nc24.tick(4300);
+        bool centerRightOk = (nc24.snapshot().lookSide == 0) && (bWin.lastLookSide == 0);
         bWin.lightOffCalls = 0;
         nc24.handleAction(fa::Action::LookRight, 4400);
         bool lightResetOk = (bWin.lightOffCalls == 0);
+        bool centerStartOk = centerLeftOk && stepLeftOk && centerRightOk;
 
         // 24e. Post-victory Frame 1 prompts (Night 5 -> 9 -> 1, Night 6 -> 11 -> 1, Night 7 -> 13 -> 1).
         MockWinLossBridge bN5;
@@ -1746,14 +1753,14 @@ static int runSelfTest() {
         nc24.stop();
         dl24.clear();
 
-        if (!bonnieOk || !chicaOk || !freddyOk || !lightResetOk ||
+        if (!bonnieOk || !chicaOk || !freddyOk || !centerStartOk || !lightResetOk ||
             !n5PromptOk || !n6PromptOk || !n7PromptOk || !f8MsgOk || !f8EscOk) {
-            std::printf("[FAIL] Suite 24: bon=%d chi=%d fre=%d lRst=%d n5=%d n6=%d n7=%d f8m=%d f8e=%d\n",
-                        bonnieOk, chicaOk, freddyOk, lightResetOk,
+            std::printf("[FAIL] Suite 24: bon=%d chi=%d fre=%d ctr=%d lRst=%d n5=%d n6=%d n7=%d f8m=%d f8e=%d\n",
+                        bonnieOk, chicaOk, freddyOk, centerStartOk, lightResetOk,
                         n5PromptOk, n6PromptOk, n7PromptOk, f8MsgOk, f8EscOk);
             failures++;
         } else {
-            std::printf("[PASS] Win/loss audit (live killers, light reset, post-win prompts, Frame 8 Esc) verified (9/9 checks).\n");
+            std::printf("[PASS] Win/loss audit (live killers, center start, light reset, post-win prompts, Frame 8 Esc) verified (10/10 checks).\n");
         }
     }
 
