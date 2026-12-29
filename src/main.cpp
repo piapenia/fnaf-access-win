@@ -16,7 +16,9 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <mmsystem.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -45,6 +47,7 @@ struct AppState {
     fa::NightController* night = nullptr;
     AppMode mode = AppMode::Menu;
     bool pauseHelpOpen = false;
+    bool activated = false; // our window was just switched to
     bool running = true;
     HWND hwnd = nullptr;
 };
@@ -1821,6 +1824,114 @@ static int runSelfTest() {
         }
     }
 
+    // Key releases, screen-reader modifiers and Alt+Tab auto-pause.
+    {
+        DWORD fgPid = 0;
+        GetWindowThreadProcessId(GetForegroundWindow(), &fgPid);
+        fa::InputManager im;
+        im.setMode(fa::InputMode::Night);
+        im.setHookTargetPid(fgPid);
+        std::vector<fa::Action> acts;
+        auto countAction = [&](fa::Action a) {
+            acts.clear();
+            im.poll(1000, acts);
+            return std::count(acts.begin(), acts.end(), a);
+        };
+        bool haveFg = (fgPid != 0);
+
+        // T released while Insert is held must still count as released.
+        bool tDown = im.processHookKey('T', true, false, false);
+        im.processHookKey(VK_INSERT, true, true, false);
+        bool tUp = im.processHookKey('T', false, false, false);
+        bool modPasses = !im.processHookKey('T', true, false, false);
+        im.processHookKey('T', false, false, false);
+        im.processHookKey(VK_INSERT, false, true, false);
+        bool tFirst = countAction(fa::Action::CallTranscript) == 1;
+        im.processHookKey('T', true, false, false);
+        bool tAgain = countAction(fa::Action::CallTranscript) == 1;
+        im.processHookKey('T', false, false, false);
+
+        // Control silences speech every time, not just the first.
+        int silences = 0;
+        for (int i = 0; i < 3; ++i) {
+            im.processHookKey(VK_LCONTROL, true, false, false);
+            im.processHookKey(VK_LCONTROL, false, false, false);
+            silences += static_cast<int>(countAction(fa::Action::Silence));
+        }
+
+        // A key still held across a mode change is auto-repeat, not a new press.
+        im.processHookKey('P', true, false, false);
+        bool pOnce = countAction(fa::Action::Pause) == 1;
+        im.setMode(fa::InputMode::PauseMenu);
+        im.processHookKey('P', true, false, false);
+        bool pHeld = countAction(fa::Action::Pause) == 0;
+        im.processHookKey('P', false, false, false);
+        im.shutdown();
+
+        struct AwayBridge : public fa::INightBridge {
+            bool foreground = true;
+            bool paused = false;
+            int pausedTicks = 0;
+            const char* name() const override { return "Away"; }
+            bool isConnected() const override { return true; }
+            bool isPractice() const override { return false; }
+            bool readSnapshot(fa::NightSnapshot& out, int64_t) override {
+                out = fa::NightSnapshot{};
+                out.frame = 3;
+                return true;
+            }
+            void pausedTick(int64_t) override { pausedTicks++; }
+            bool isGameForeground() const override { return foreground; }
+            bool sendLook(int) override { return true; }
+            bool sendToggleDoor(int) override { return true; }
+            bool sendSetLight(int, bool) override { return true; }
+            bool sendSetMonitor(bool) override { return true; }
+            bool sendSelectCamera(int) override { return true; }
+            bool sendMuteCall() override { return true; }
+            bool sendHonkNose() override { return true; }
+            bool sendClickContinue() override { return true; }
+            void setPaused(bool p) override { paused = p; }
+            void returnToMenu() override {}
+        } away;
+        fa::Prefs p;
+        p.cueVolume = 0.0f;
+        p.vibration = false;
+        fa::SpeechManager sm(nullptr);
+        fa::InputManager im2;
+        fa::DeathLog dl;
+        int focused = 0, quiet = 0;
+        fa::NightController nc(p, sm, im2, dl, []() {}, [&]() { focused++; }, {}, {}, [&]() { quiet++; });
+        nc.start(&away, 1000);
+        nc.tick(1010);
+        away.foreground = false;
+        nc.tick(1020);
+        nc.tick(1100);
+        bool brief = !nc.isPaused();
+        nc.tick(1200);
+        bool autoPaused = nc.isPaused() && away.paused && quiet == 1 && focused == 0;
+        nc.tick(1210);
+        bool freezeTicked = away.pausedTicks == 1;
+        away.foreground = true;
+        nc.tick(2000);
+        bool broughtBack = nc.isPaused() && focused == 1;
+        nc.onAppWindowActivated(2010);
+        bool announced = sm.lastCategory() == "pause";
+        nc.handleAction(fa::Action::Confirm, 2100);
+        bool resumed = !nc.isPaused() && !away.paused;
+        nc.stop();
+
+        bool keysOk = !haveFg || (tDown && tUp && modPasses && tFirst && tAgain && silences == 3 && pOnce && pHeld);
+        if (!keysOk || !brief || !autoPaused || !freezeTicked || !broughtBack || !announced || !resumed) {
+            std::printf("[FAIL] Key release / auto-pause: tDown=%d tUp=%d mod=%d t1=%d t2=%d ctrl=%d p1=%d pHeld=%d brief=%d auto=%d freeze=%d back=%d said=%d res=%d\n",
+                        tDown, tUp, modPasses, tFirst, tAgain, silences, pOnce, pHeld,
+                        brief, autoPaused, freezeTicked, broughtBack, announced, resumed);
+            failures++;
+        } else {
+            std::printf("[PASS] Key releases, screen-reader modifiers and Alt+Tab auto-pause verified%s.\n",
+                        haveFg ? "" : " (key checks skipped: no foreground window)");
+        }
+    }
+
     std::remove("self_test_unused.ini");
     std::printf("=== Self-test finished with %d failure(s) ===\n", failures);
     return failures == 0 ? 0 : 1;
@@ -1930,22 +2041,17 @@ static void renderWindow(HWND hwnd) {
 
 static void focusAppWindow(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
-    HWND fg = GetForegroundWindow();
-    DWORD curTid = GetCurrentThreadId();
-    DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-    bool attached = false;
-    if (fgTid != 0 && fgTid != curTid) {
-        attached = (AttachThreadInput(curTid, fgTid, TRUE) != FALSE);
-    }
+    // An empty input event lets Windows accept SetForegroundWindow from us. Do not use AttachThreadInput
+    // here: tying our input queue to the game's makes us hang whenever the game does.
+    INPUT nudge{};
+    nudge.type = INPUT_MOUSE;
+    SendInput(1, &nudge, sizeof(INPUT));
     ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
     SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     SetForegroundWindow(hwnd);
     BringWindowToTop(hwnd);
     SetFocus(hwnd);
-    if (attached) {
-        AttachThreadInput(curTid, fgTid, FALSE);
-    }
 }
 
 static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -1959,6 +2065,9 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (gApp) gApp->input.handleKeyUp(static_cast<uint32_t>(wParam));
         return 0;
     }
+    case WM_ACTIVATE:
+        if (gApp && LOWORD(wParam) != WA_INACTIVE) gApp->activated = true;
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
     case WM_PAINT:
         renderWindow(hwnd);
         return 0;
@@ -2055,6 +2164,14 @@ int main(int argc, char** argv) {
             if (app.hwnd && IsWindow(app.hwnd)) {
                 ShowWindow(app.hwnd, SW_HIDE);
             }
+        },
+        [&app]() {
+            // Reachable with Alt+Tab, but without taking focus from the program the player switched to.
+            if (app.hwnd && IsWindow(app.hwnd)) {
+                SetWindowPos(app.hwnd, HWND_BOTTOM, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                InvalidateRect(app.hwnd, nullptr, FALSE);
+            }
         });
     app.night = &night;
 
@@ -2062,6 +2179,7 @@ int main(int argc, char** argv) {
         app.prefs, app.prefsPath, app.speech, app.backend, app.input, bridge, app.deathLog,
         [&app](int /*nightNum*/, fa::LaunchIntent intent) {
             app.liveBridge.setTargetExePath(app.bridge ? app.bridge->steamExePath() : "");
+            app.liveBridge.setPreferWindowed(app.prefs.windowedGame);
             app.liveBridge.attach(); // best-effort; NightController::tick retries every 250 ms
             app.mode = AppMode::Night;
             app.night->start(&app.liveBridge, fa::nowMs(), intent);
@@ -2112,6 +2230,9 @@ int main(int argc, char** argv) {
 
     std::vector<fa::Action> actions;
     int64_t lastPaintMs = 0;
+    int64_t practiceAwaySinceMs = 0;
+    bool fineTimer = false;
+    HANDLE keyEvent = static_cast<HANDLE>(app.input.wakeEvent());
     MSG msg{};
     while (app.running) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -2128,8 +2249,29 @@ int main(int argc, char** argv) {
         int64_t t = fa::nowMs();
         app.input.poll(t, actions);
 
+        bool live = app.mode == AppMode::Night && app.night->activeHookPid() != 0;
+        if (live && !actions.empty()) {
+            // The gamepad is read whatever window is active; ignore it while another program is in use.
+            DWORD fgPid = 0;
+            GetWindowThreadProcessId(GetForegroundWindow(), &fgPid);
+            if (fgPid != GetCurrentProcessId() && fgPid != app.night->activeHookPid()) actions.clear();
+        }
+
+        if (app.activated) {
+            app.activated = false;
+            if (app.mode == AppMode::Night && !app.pauseHelpOpen) night.onAppWindowActivated(t);
+        }
+        if (app.mode == AppMode::Night && !live && app.practiceBridge.isConnected() &&
+            !night.isPaused() && GetForegroundWindow() != hwnd) {
+            if (practiceAwaySinceMs == 0) practiceAwaySinceMs = t;
+            else if (t - practiceAwaySinceMs >= 150) night.autoPause(t);
+        } else {
+            practiceAwaySinceMs = 0;
+        }
+
         if (app.mode == AppMode::Night) {
             if (app.pauseHelpOpen) {
+                night.tick(t); // still paused: only lets a pending freeze complete
                 if (!actions.empty()) {
                     for (fa::Action a : actions) {
                         if (!app.pauseHelpOpen) break;
@@ -2166,8 +2308,18 @@ int main(int argc, char** argv) {
                 InvalidateRect(hwnd, nullptr, FALSE);
             }
         }
-        Sleep(16); // ~60 Hz
+
+        // Windows rounds short waits up to ~16 ms unless asked not to; only ask while a night is running.
+        bool playing = app.mode == AppMode::Night && !night.isPaused();
+        if (playing != fineTimer) {
+            fineTimer = playing;
+            if (playing) timeBeginPeriod(1);
+            else timeEndPeriod(1);
+        }
+        // Wakes early for window messages and for keys captured by the hook.
+        MsgWaitForMultipleObjects(1, &keyEvent, FALSE, playing ? 10 : 16, QS_ALLINPUT);
     }
+    if (fineTimer) timeEndPeriod(1);
 
     night.stop();
     app.speech.stop();

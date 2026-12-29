@@ -1,7 +1,12 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
+#include <deque>
+#include <functional>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 
 namespace fa {
@@ -26,6 +31,8 @@ enum class BackendKind {
 };
 
 // Low-level Windows speech backend: Tolk (preferred), NVDA Controller Client x64, SAPI 5 fallback.
+// Every screen reader / SAPI call runs on one worker thread, so a busy screen reader never stalls input.
+// speak() and stop() return immediately; the remaining calls wait for the worker.
 class SpeechBackend {
 public:
     SpeechBackend();
@@ -44,19 +51,47 @@ public:
     void stop();
 
     BackendKind kind() const { return kind_; }
-    std::string name() const;
-    bool isNvdaRunning() const;
+    std::string name();
+    bool isNvdaRunning();
 
     static std::wstring utf8ToWide(const std::string& s);
 
 private:
+    struct Job {
+        bool speech = false; // superseded by any newer interrupting speech or stop
+        std::function<void()> run;
+    };
+
+    void ensureWorker();
+    void stopWorker();
+    void workerMain();
+    void post(bool speech, bool dropPendingSpeech, std::function<void()> fn);
+    void runSync(std::function<void()> fn);
+
+    // Worker-thread implementations.
+    bool initNow(bool preferTolk);
+    bool initSapiNow();
+    void applySapiSettingsNow(float rate, float volume);
+    void shutdownNow();
+    bool speakNow(const std::wstring& text, bool interrupt);
+    bool brailleNow(const std::wstring& text);
+    void stopNow();
+    bool isNvdaRunningNow() const;
+    std::string nameNow() const;
+
+    std::thread worker_;
+    void* wakeEvent_ = nullptr;
+    std::mutex jobMutex_;
+    std::deque<Job> jobs_;
+    bool quitWorker_ = false;
+
     void* tolkModule_ = nullptr;
     void* nvdaModule_ = nullptr;
     void* sapiVoice_ = nullptr;
     bool comInitialized_ = false;
     float sapiRate_ = 1.4f;
     float sapiVolume_ = 1.0f;
-    BackendKind kind_ = BackendKind::None;
+    std::atomic<BackendKind> kind_{BackendKind::None};
 
     // Tolk function pointers
     void (*tolkLoad_)() = nullptr;

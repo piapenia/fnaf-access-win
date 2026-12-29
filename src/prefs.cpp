@@ -173,6 +173,7 @@ bool Prefs::load(const std::string& path) {
         else if (k == "vibration") vibration = (v != "0");
         else if (k == "cue_volume") cueVolume = std::clamp(static_cast<float>(std::atof(v.c_str())), 0.0f, 1.0f);
         else if (k == "simulate_unlocks") simulateUnlocks = (v != "0");
+        else if (k == "windowed_game") windowedGame = (v != "0");
         else if (k == "steam_exe_path") steamExePath = v;
         else {
             for (const auto& spec : keybindSpecs()) {
@@ -207,6 +208,7 @@ bool Prefs::save(const std::string& path) const {
     out << "vibration=" << (vibration ? 1 : 0) << "\n";
     out << "cue_volume=" << cueVolume << "\n";
     out << "simulate_unlocks=" << (simulateUnlocks ? 1 : 0) << "\n";
+    out << "windowed_game=" << (windowedGame ? 1 : 0) << "\n";
     out << "steam_exe_path=" << steamExePath << "\n";
     for (const auto& spec : keybindSpecs()) {
         out << spec.iniKey << "=" << (keys.*(spec.field)) << "\n";

@@ -75,6 +75,8 @@ public:
 
     virtual bool readSnapshot(NightSnapshot& out, int64_t nowMs) = 0;
     virtual void tick(int64_t /*nowMs*/) {}
+    virtual void pausedTick(int64_t /*nowMs*/) {}
+    virtual bool isGameForeground() const { return true; }
 
     virtual bool sendLook(int side) = 0;                 // -1 left, 0 center, +1 right
     virtual bool sendToggleDoor(int side) = 0;           // -1 left, +1 right
@@ -111,7 +113,8 @@ public:
                     std::function<void()> onExitToMenu,
                     std::function<void()> onFocusAppWindow = {},
                     std::function<void()> onOpenPauseHelp = {},
-                    std::function<void()> onHideAppWindow = {});
+                    std::function<void()> onHideAppWindow = {},
+                    std::function<void()> onShowAppWindowQuietly = {});
 
     void start(INightBridge* bridge, int64_t nowMs, LaunchIntent intent = LaunchIntent::None);
     void stop();
@@ -122,6 +125,11 @@ public:
 
     void tick(int64_t nowMs);
     void handleAction(Action action, int64_t nowMs);
+
+    // Pause because the player switched to another program. Stays silent and leaves focus where it is.
+    void autoPause(int64_t nowMs);
+    // The mod's window was activated; announces the pause menu if autoPause() opened it.
+    void onAppWindowActivated(int64_t nowMs);
 
     const NightSnapshot& snapshot() const { return cur_; }
     std::string statusSummaryLines() const;
@@ -136,7 +144,7 @@ private:
     void processOfficeTick(int64_t nowMs);
     void handleDoorTransition(int prevState, int curState, int side, int64_t nowMs);
     void handlePauseAction(Action action, int64_t nowMs);
-    void togglePause(bool paused, int64_t nowMs);
+    void togglePause(bool paused, int64_t nowMs, bool automatic = false);
     void sayNight(const std::string& cat, const std::string& text, Priority prio, int64_t nowMs, bool force = false);
 
     std::string formatHour(int hour) const;
@@ -171,6 +179,7 @@ private:
     std::function<void()> onFocusAppWindow_;
     std::function<void()> onOpenPauseHelp_;
     std::function<void()> onHideAppWindow_;
+    std::function<void()> onShowAppWindowQuietly_;
 
     INightBridge* bridge_ = nullptr;
     NightSnapshot cur_;
@@ -219,6 +228,10 @@ private:
     bool callMutedByUser_ = false;
     bool callSubtitlesActive_ = false;
     int64_t pauseStartedMs_ = 0;
+    bool autoPaused_ = false;
+    int64_t awaySinceMs_ = 0;
+    int64_t nextAppFocusMs_ = 0;
+    int warningClicks_ = 0;
     int pendingDirectCam_ = -1;
     int64_t pendingDirectCamAtMs_ = 0;
     int64_t pendingCamReadyMs_ = 0;

@@ -64,11 +64,13 @@ static LRESULT CALLBACK lowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lP
 }
 
 InputManager::InputManager() {
+    wakeEvent_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     rebuildHandledVkTables();
 }
 
 InputManager::~InputManager() {
     shutdown();
+    if (wakeEvent_) CloseHandle(static_cast<HANDLE>(wakeEvent_));
 }
 
 bool InputManager::init() {
@@ -186,7 +188,8 @@ void InputManager::syncAsyncKeySnapshot() {
     for (int vk = 0; vk < 256; ++vk) {
         bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
         prevAsyncKeyDown_[vk] = down;
-        hookKeyDown_[vk] = down;
+        // Swallowed keys never reach GetAsyncKeyState, so remember them as held ourselves.
+        hookKeyDown_[vk] = down || hookSwallowed_[vk].load();
         asyncPendingDownAtMs_[vk] = 0;
         fallbackFiredDown_[vk] = false;
     }
@@ -231,6 +234,9 @@ void InputManager::hookThreadMain() {
     // Force Win32 message queue creation immediately on this dedicated hook thread.
     MSG msg{};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    for (auto& held : hookSwallowed_) held.store(false);
+    screenReaderInsertDown_.store(false);
+    screenReaderCapsDown_.store(false);
     hookThreadId_.store(GetCurrentThreadId());
 
     HHOOK hh = SetWindowsHookExW(WH_KEYBOARD_LL, lowLevelKeyboardProc, GetModuleHandleW(nullptr), 0);
@@ -296,6 +302,15 @@ void InputManager::uninstallKeyboardHook() {
     }
 }
 
+void InputManager::queueHookEvent(uint32_t vk, bool isDown) {
+    lastHookKeyMs_.store(static_cast<int64_t>(GetTickCount64()));
+    {
+        std::lock_guard<std::mutex> lk(hookQueueMutex_);
+        hookRawQueue_.emplace_back(vk, isDown);
+    }
+    if (wakeEvent_) SetEvent(static_cast<HANDLE>(wakeEvent_));
+}
+
 bool InputManager::processHookKey(uint32_t vk, bool isDown, bool /*isExtended*/, bool isAltDown) {
     // Runs on the dedicated WH_KEYBOARD_LL thread: MUST return immediately with zero blocking/RPC!
     int modeInt = inputModeAtomic_.load();
@@ -303,25 +318,30 @@ bool InputManager::processHookKey(uint32_t vk, bool isDown, bool /*isExtended*/,
     uint32_t targetPid = hookTargetPidAtomic_.load();
     if (targetPid == 0) return false;
 
+    if (vk == VK_INSERT) screenReaderInsertDown_.store(isDown);
+    if (vk == VK_CAPITAL) screenReaderCapsDown_.store(isDown);
+
+    if (vk < 256 && hookSwallowed_[vk].load()) {
+        // The game never saw this key go down. Always finish the press, whatever modifier or window is
+        // active now: a lost release would make the next press look like auto-repeat and be ignored.
+        if (!isDown) hookSwallowed_[vk].store(false);
+        if (!isDown || isTargetForegroundWindow(GetForegroundWindow(), targetPid)) queueHookEvent(vk, isDown);
+        return true;
+    }
+
     // Never interfere with NVDA modifiers, bare Shift, Windows key, or Alt+Tab / Alt combos.
     if (vk == VK_INSERT || vk == VK_CAPITAL || vk == VK_LWIN || vk == VK_RWIN) return false;
     if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) return false;
-    if (isNvdaModifierDown()) return false;
+    if (screenReaderInsertDown_.load() || screenReaderCapsDown_.load() || isNvdaModifierDown()) return false;
     if (isAltDown || vk == VK_LMENU || vk == VK_RMENU || vk == VK_MENU) return false;
 
     // Only capture when target game window is foreground.
     HWND fg = GetForegroundWindow();
     if (!isTargetForegroundWindow(fg, targetPid)) return false;
 
-    int64_t t = static_cast<int64_t>(GetTickCount64());
-
     // Pass Ctrl through to NVDA so speech silencing always works immediately.
     if (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL) {
-        if (isDown) {
-            lastHookKeyMs_.store(t);
-            std::lock_guard<std::mutex> lk(hookQueueMutex_);
-            hookRawQueue_.emplace_back(vk, true);
-        }
+        queueHookEvent(vk, isDown);
         return false;
     }
 
@@ -331,11 +351,9 @@ bool InputManager::processHookKey(uint32_t vk, bool isDown, bool /*isExtended*/,
         : pauseHandledVk_[vk].load(std::memory_order_relaxed);
     if (!handled) return false;
 
-    lastHookKeyMs_.store(t);
-    {
-        std::lock_guard<std::mutex> lk(hookQueueMutex_);
-        hookRawQueue_.emplace_back(vk, isDown);
-    }
+    queueHookEvent(vk, isDown);
+    if (!isDown) return false; // its key-down went to the game, so the release must too
+    hookSwallowed_[vk].store(true);
     return true;
 }
 
@@ -353,6 +371,8 @@ void InputManager::pollAsyncKeyFallback(int64_t nowMs) {
     }
     if (!isTargetForegroundWindow(fg, hookTargetPid_)) {
         wasTargetForeground_ = false;
+        screenReaderInsertDown_.store(false);
+        screenReaderCapsDown_.store(false);
         std::memset(asyncPendingDownAtMs_, 0, sizeof(asyncPendingDownAtMs_));
         std::memset(prevAsyncKeyDown_, 0, sizeof(prevAsyncKeyDown_));
         std::memset(fallbackFiredDown_, 0, sizeof(fallbackFiredDown_));
@@ -630,6 +650,8 @@ void InputManager::pollNightGamepad(int64_t /*nowMs*/, uint16_t cur, uint16_t pr
 }
 
 void InputManager::processDrainedHookEvent(uint32_t vk, bool isDown) {
+    // The hook reports left/right Control; the fallback poll watches the generic key.
+    if (vk == VK_LCONTROL || vk == VK_RCONTROL) vk = VK_CONTROL;
     bool isRepeat = false;
     if (vk < 256) {
         if (isDown) {
@@ -692,13 +714,11 @@ void InputManager::poll(int64_t nowMs, std::vector<Action>& outActions) {
     int found = -1;
     if (connectedController_ >= 0 && getState_(static_cast<unsigned long>(connectedController_), &st) == 0) {
         found = connectedController_;
-    } else {
-        for (unsigned long i = 0; i < 4; ++i) {
-            if (getState_(i, &st) == 0) {
-                found = static_cast<int>(i);
-                break;
-            }
-        }
+    } else if (nowMs >= nextPadScanMs_) {
+        // Asking XInput about an empty slot is slow, so probe one slot at a time while nothing is connected.
+        nextPadScanMs_ = nowMs + 500;
+        if (getState_(static_cast<unsigned long>(nextPadSlot_), &st) == 0) found = nextPadSlot_;
+        nextPadSlot_ = (nextPadSlot_ + 1) % 4;
     }
     if (found < 0) {
         connectedController_ = -1;

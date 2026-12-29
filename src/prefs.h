@@ -53,6 +53,7 @@ struct Prefs {
     bool vibration = true;
     float cueVolume = 0.8f;   // 0.0 .. 1.0
     bool simulateUnlocks = false;
+    bool windowedGame = true; // Run the game in a window so leaving it never switches the display mode
     std::string steamExePath;
     KeyBindings keys;
 

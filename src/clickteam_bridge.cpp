@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace fa {
 
@@ -340,6 +341,16 @@ bool ClickteamBridge::attach() {
     lastRhRawY_ = 0;
     lastCrfX_ = 800;
     lastClickEndMs_ = 0;
+    lastClickDoneMs_ = 0;
+    windowedTries_ = 0;
+    windowedNextTryMs_ = 0;
+    windowedWaitUntilMs_ = 0;
+    gameReady_ = false;
+    readyCandidateMs_ = 0;
+    wantFocusUntilMs_ = 0;
+    nextFocusTryMs_ = 0;
+    leftForegroundMs_ = 0;
+    nameCache_.clear();
     RECT rc{};
     if (hwnd_) GetClientRect(static_cast<HWND>(hwnd_), &rc);
     char buf[224];
@@ -350,7 +361,9 @@ bool ClickteamBridge::attach() {
 }
 
 void ClickteamBridge::detach() {
-    if (paused_) suspendProcess(false);
+    releaseSwitchAlt();
+    if (frozen_) suspendProcess(false);
+    frozen_ = false;
     paused_ = false;
     inputQueue_.clear();
     if (procHandle_) {
@@ -404,6 +417,16 @@ void ClickteamBridge::detach() {
     lastRhRawY_ = 0;
     lastCrfX_ = 800;
     lastClickEndMs_ = 0;
+    lastClickDoneMs_ = 0;
+    windowedTries_ = 0;
+    windowedNextTryMs_ = 0;
+    windowedWaitUntilMs_ = 0;
+    gameReady_ = false;
+    readyCandidateMs_ = 0;
+    wantFocusUntilMs_ = 0;
+    nextFocusTryMs_ = 0;
+    leftForegroundMs_ = 0;
+    nameCache_.clear();
 }
 
 bool ClickteamBridge::readMem(uint32_t addr, void* dst, size_t size) const {
@@ -517,6 +540,7 @@ bool ClickteamBridge::autoProbeOilNameOffset(uint32_t /*rhPtr*/, int32_t maxObj,
 
     int threshold = (oils.size() <= 20) ? 1 : 2;
     if (bestHits >= threshold) {
+        nameCache_.clear();
         oilNameOffset_ = bestOff;
         oilNameMode_ = bestMode;
         std::string sample;
@@ -552,43 +576,73 @@ void ClickteamBridge::collectObjects(uint32_t rhPtr, std::unordered_map<std::str
     }
     if (oilNameOffset_ < 0) return;
 
+    // Names never change within a frame; refresh once a second in case a list was read while loading.
+    if (lastTickMs_ - nameCacheAtMs_ > 1000) {
+        nameCache_.clear();
+        nameCacheAtMs_ = lastTickMs_;
+    }
+
+    std::vector<uint32_t> list(static_cast<size_t>(maxObj) * 2, 0);
+    bool listOk = readMem(objListPtr, list.data(), list.size() * sizeof(uint32_t));
+
+    // One read per object covers every field up to the alterable-value pointer.
+    static constexpr uint32_t kObjBlock = kHoRvCount + 4;
+    uint8_t block[kObjBlock];
+
     for (int32_t i = 0; i < maxObj; ++i) {
-        uint32_t pObj = 0;
-        if (!readVal(objListPtr + static_cast<uint32_t>(i * 8), pObj) || pObj < 0x10000) continue;
+        uint32_t pObj = list[static_cast<size_t>(i) * 2];
+        if (!listOk && !readVal(objListPtr + static_cast<uint32_t>(i * 8), pObj)) continue;
+        if (pObj < 0x10000) continue;
+
+        bool blockOk = readMem(pObj, block, sizeof(block));
+        auto field = [&](uint32_t off, auto& out) -> bool {
+            if (blockOk && off + sizeof(out) <= sizeof(block)) {
+                std::memcpy(&out, block + off, sizeof(out));
+                return true;
+            }
+            return readVal(pObj + off, out);
+        };
 
         uint32_t oil = 0;
-        if (!readVal(pObj + kHoOiList, oil) || oil < 0x10000) continue;
+        if (!field(kHoOiList, oil) || oil < 0x10000) continue;
 
-        std::string nm = readOilName(oil);
+        std::string nm;
+        auto cached = nameCache_.find(oil);
+        if (cached != nameCache_.end()) {
+            nm = cached->second;
+        } else {
+            nm = readOilName(oil);
+            if (!nm.empty()) nameCache_[oil] = nm;
+        }
         if (nm.empty()) continue;
 
         ObjInfo info;
         info.addr = pObj;
         info.name = nm;
-        readVal(pObj + kHoType, info.type);
-        readVal(pObj + kHoX, info.x);
-        readVal(pObj + kHoY, info.y);
+        field(kHoType, info.type);
+        field(kHoX, info.x);
+        field(kHoY, info.y);
 
         uint32_t rSprOff = 0;
-        if (readVal(pObj + kHoRSprOff, rSprOff) && rSprOff > 0 && rSprOff < 0x800) {
+        if (field(kHoRSprOff, rSprOff) && rSprOff > 0 && rSprOff < 0x800) {
             uint8_t flags = 0;
-            if (readVal(pObj + rSprOff + kRsFlags, flags)) {
+            if (field(rSprOff + kRsFlags, flags)) {
                 info.visible = (flags & 0x05) == 0;
             }
         }
 
         if (info.type == 7) {
             int32_t vtype = 0;
-            if (readVal(pObj + kCounterType, vtype)) {
+            if (field(kCounterType, vtype)) {
                 if (vtype == 0) {
                     int32_t raw = 0;
-                    if (readVal(pObj + kCounterValue, raw)) {
+                    if (field(kCounterValue, raw)) {
                         // Live-verified: FNAF 1 Steam stores int32 counters bitwise-NOT obfuscated.
                         info.counterVal = ~raw;
                     }
                 } else if (vtype == 2) {
                     double dv = 0.0;
-                    if (readVal(pObj + kCounterValue, dv)) {
+                    if (field(kCounterValue, dv)) {
                         info.counterVal = static_cast<int32_t>(dv);
                     }
                 }
@@ -687,6 +741,7 @@ bool ClickteamBridge::autoProbeRunAppRva() {
 }
 
 bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
+    lastTickMs_ = nowMs;
     if (!procHandle_) {
         if (!attach()) return false;
     }
@@ -763,6 +818,8 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
         centeringActive_ = false;
         needInitialCenter_ = false;
         centeringDeadlineMs_ = 0;
+        nameCache_.clear();
+        releaseSwitchAlt();
         cancelPendingQueue();
         if (curFrame == 2 || curFrame == 7 || curFrame == 3) {
             postMouseEvent(640, kSafePanY, 0);
@@ -785,7 +842,7 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
 
     if (hwnd_ && IsWindow(static_cast<HWND>(hwnd_))) {
         HWND hw = static_cast<HWND>(hwnd_);
-        int iconic = IsIconic(hw) ? 1 : 0;
+        int iconic = IsIconic(static_cast<HWND>(topWindow())) ? 1 : 0;
         if (iconic != lastLoggedIconic_) {
             lastLoggedIconic_ = iconic;
             char ibuf[128];
@@ -816,6 +873,8 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
             }
         }
     }
+
+    if (curFrame == 0) maybeSwitchToWindowed(nowMs);
 
     out = lastGood_;
     out.frame = curFrame;
@@ -948,6 +1007,11 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
         out.powerPercent = getCounter("power left 2", out.powerPercent);
         out.usageBars = std::clamp(getCounter("usage meter", 1), 1, 5);
         out.powerDown = getCounter("power down", 0) == 1;
+        if (!gameReady_) {
+            // Nothing can reach the game right now; judge pending requests once it is back.
+            monitorCheckAtMs_ = std::max<int64_t>(monitorCheckAtMs_, nowMs + 850);
+            lightCheckAtMs_ = std::max<int64_t>(lightCheckAtMs_, nowMs + 300);
+        }
         if (hasDesiredMonitor_) {
             bool reached = (desiredMonitorOpen_ && out.viewing > 0) ||
                            (!desiredMonitorOpen_ && out.viewing == 0);
@@ -980,7 +1044,7 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
                 if (monitorRetries_ < 2) {
                     monitorRetries_++;
                     cancelPendingQueue();
-                    scheduleMonitorSweep(nowMs, 150);
+                    scheduleMonitorSweep(nowMs, 150, 110);
                     monitorCheckAtMs_ = nowMs + 900;
                     char mbuf[288];
                     std::snprintf(mbuf, sizeof(mbuf),
@@ -1110,7 +1174,7 @@ bool ClickteamBridge::readSnapshot(NightSnapshot& out, int64_t nowMs) {
             else if (x > 939) out.lookSide = 1;
             else out.lookSide = 0;
 
-            if (needInitialCenter_) {
+            if (needInitialCenter_ && gameReady_) {
                 needInitialCenter_ = false;
                 char cbuf[96];
                 std::snprintf(cbuf, sizeof(cbuf), "initial office center: crfX=%d", x);
@@ -1210,7 +1274,11 @@ bool ClickteamBridge::logicalToClient(int lx, int ly, int& outX, int& outY) cons
 void ClickteamBridge::postMouseEvent(int lx, int ly, int kind) {
     if (!hwnd_ || !IsWindow(static_cast<HWND>(hwnd_))) return;
     HWND h = static_cast<HWND>(hwnd_);
-    if (IsIconic(h)) return;
+    if (kind == 3 && !isGameProcessForeground()) {
+        releaseMouseButton();
+        return;
+    }
+    if (IsIconic(static_cast<HWND>(topWindow())) || !isGameProcessForeground()) return; // never move the mouse in other programs
     int cx = 0, cy = 0, sx = 0, sy = 0;
     if (!logicalToTargetCoords(lx, ly, cx, cy, sx, sy)) return;
     LPARAM lp = MAKELPARAM(cx, cy);
@@ -1243,7 +1311,7 @@ void ClickteamBridge::postMouseEvent(int lx, int ly, int kind) {
 
 void ClickteamBridge::postKeyEvent(uint32_t vk, bool down) {
     if (!hwnd_ || !IsWindow(static_cast<HWND>(hwnd_))) return;
-    if (IsIconic(static_cast<HWND>(hwnd_))) return;
+    if (down && !isGameProcessForeground()) return; // SendInput would type into another program
     INPUT inp{};
     inp.type = INPUT_KEYBOARD;
     inp.ki.wVk = static_cast<WORD>(vk);
@@ -1267,20 +1335,136 @@ void ClickteamBridge::queueKeyTap(uint32_t vk, int delayMs) {
 void ClickteamBridge::cancelPendingQueue() {
     if (mouseButtonDown_) {
         postMouseEvent(640, kSafePanY, 3);
+        lastClickDoneMs_ = lastTickMs_;
+    }
+    for (size_t i = 0; i < inputQueue_.size(); ++i) {
+        if (inputQueue_[i].kind != 5) continue;
+        bool downPending = std::any_of(inputQueue_.begin(), inputQueue_.begin() + static_cast<std::ptrdiff_t>(i),
+                                       [&](const PendingInput& e) { return e.kind == 4 && e.lx == inputQueue_[i].lx; });
+        if (!downPending) postKeyEvent(static_cast<uint32_t>(inputQueue_[i].lx), false);
     }
     inputQueue_.clear();
+    // Cancelled clicks never happened, so they must not delay the next one.
+    lastClickEndMs_ = lastClickDoneMs_;
 }
 
-void ClickteamBridge::scheduleMonitorSweep(int64_t baseMs, int dwellMs) {
+void ClickteamBridge::releaseMouseButton() {
+    if (!mouseButtonDown_) return;
+    mouseButtonDown_ = false;
+    if (hwnd_) PostMessageW(static_cast<HWND>(hwnd_), WM_LBUTTONUP, 0, 0);
+}
+
+void* ClickteamBridge::topWindow() const {
+    if (!hwnd_) return nullptr;
+    HWND root = GetAncestor(static_cast<HWND>(hwnd_), GA_ROOT);
+    return root ? root : hwnd_;
+}
+
+bool ClickteamBridge::isGameWindowed() const {
+    if (!hwnd_) return false;
+    return (GetWindowLongPtrW(static_cast<HWND>(topWindow()), GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+}
+
+bool ClickteamBridge::updateGameReady(int64_t nowMs) {
+    bool ok = false;
+    if (hwnd_ && IsWindow(static_cast<HWND>(hwnd_))) {
+        HWND h = static_cast<HWND>(hwnd_);
+        bool foreground = isGameProcessForeground();
+        bool iconic = IsIconic(static_cast<HWND>(topWindow())) != FALSE;
+        if (foreground && !iconic) {
+            wantFocusUntilMs_ = 0;
+        } else if (nowMs < wantFocusUntilMs_ && nowMs >= nextFocusTryMs_) {
+            focusGameWindow();
+        }
+        // A window coming back from full-screen minimise briefly reports a tiny icon-sized client area.
+        RECT rc{};
+        ok = foreground && !iconic && GetClientRect(h, &rc) && rc.right >= 640 && rc.bottom >= 360;
+        if (nowMs < windowedWaitUntilMs_ && !isGameWindowed()) ok = false;
+    }
+    if (!ok) {
+        readyCandidateMs_ = 0;
+        gameReady_ = false;
+    } else if (!gameReady_) {
+        if (readyCandidateMs_ == 0) readyCandidateMs_ = nowMs;
+        gameReady_ = (nowMs - readyCandidateMs_) >= 100;
+    }
+    return gameReady_;
+}
+
+bool ClickteamBridge::windowSwitchPending() const {
+    return preferWindowed_ && windowedTries_ < kMaxWindowedTries && !isGameWindowed();
+}
+
+void ClickteamBridge::releaseSwitchAlt() {
+    if (switchAltDownMs_ == 0) return;
+    switchAltDownMs_ = 0;
+    postKeyEvent(VK_MENU, false);
+}
+
+void ClickteamBridge::maybeSwitchToWindowed(int64_t nowMs) {
+    // Exclusive full screen changes the display mode, which makes leaving the game take over a second and
+    // stalls the whole desktop. Alt+Enter is the game's own toggle, but it only notices it some of the time,
+    // so retry until the window reacts. Alt is really held; Enter is only posted to the game's window as a
+    // message, because a real Enter could be seen without Alt and start a new game on the title screen.
+    if (!windowSwitchPending() || nowMs < windowedWaitUntilMs_) {
+        releaseSwitchAlt();
+        return;
+    }
+    if (!gameReady_) {
+        releaseSwitchAlt();
+        return;
+    }
+    HWND top = static_cast<HWND>(topWindow());
+
+    if (switchAltDownMs_ == 0) {
+        if (windowedTries_ == 0 && windowedNextTryMs_ == 0) {
+            DEVMODEW dm{};
+            dm.dmSize = sizeof(dm);
+            if (EnumDisplaySettingsW(nullptr, ENUM_REGISTRY_SETTINGS, &dm) &&
+                (dm.dmPelsWidth < 1320 || dm.dmPelsHeight < 800)) {
+                windowedTries_ = kMaxWindowedTries; // desktop too small for a 1280x720 window
+                return;
+            }
+            windowedNextTryMs_ = nowMs + 200;
+        }
+        if (nowMs < windowedNextTryMs_) return;
+        postKeyEvent(VK_MENU, true);
+        switchAltDownMs_ = nowMs;
+        switchPosts_ = 0;
+        return;
+    }
+
+    // The popup style appears as soon as the game starts leaving full screen.
+    if (GetWindowLongPtrW(top, GWL_STYLE) & static_cast<LONG_PTR>(WS_POPUP)) {
+        releaseSwitchAlt();
+        windowedWaitUntilMs_ = nowMs + 2500;
+        logLine("maybeSwitchToWindowed: game is leaving full screen");
+        return;
+    }
+    int64_t held = nowMs - switchAltDownMs_;
+    if ((switchPosts_ == 0 && held >= 60) || (switchPosts_ == 1 && held >= 160)) {
+        switchPosts_++;
+        const LPARAM lp = 1 | (0x1C << 16) | (1 << 29); // Enter scan code, Alt held
+        PostMessageW(static_cast<HWND>(hwnd_), WM_SYSKEYDOWN, VK_RETURN, lp);
+        PostMessageW(static_cast<HWND>(hwnd_), WM_SYSKEYUP, VK_RETURN, lp | static_cast<LPARAM>(0xC0000000));
+    } else if (held >= 300) {
+        releaseSwitchAlt();
+        windowedTries_++;
+        windowedNextTryMs_ = nowMs + 200;
+        if (windowedTries_ >= kMaxWindowedTries) logLine("maybeSwitchToWindowed: gave up, staying full screen");
+    }
+}
+
+void ClickteamBridge::scheduleMonitorSweep(int64_t baseMs, int dwellMs, int leadMs) {
     // Hit "flip down" (y=599, 82px strip) -> "flip up" (y=691, 82px strip) -> "flip down" (y=599) -> center.
     // Skipping y=599 leaves Clickteam's monitor anti-flutter latch permanently locked after closing.
     inputQueue_.push_back(PendingInput{ kFlipX, kFlipDownY, 0, baseMs });
-    inputQueue_.push_back(PendingInput{ kFlipX, kFlipDownY, 0, baseMs + 50 });
-    inputQueue_.push_back(PendingInput{ kFlipX, kFlipUpY,   0, baseMs + 110 });
-    inputQueue_.push_back(PendingInput{ kFlipX, kFlipUpY,   0, baseMs + 110 + dwellMs / 2 });
-    inputQueue_.push_back(PendingInput{ kFlipX, kFlipDownY, 0, baseMs + 110 + dwellMs });
-    inputQueue_.push_back(PendingInput{ kFlipX, kFlipDownY, 0, baseMs + 170 + dwellMs });
-    inputQueue_.push_back(PendingInput{ 640,    kSafePanY,  0, baseMs + 230 + dwellMs });
+    inputQueue_.push_back(PendingInput{ kFlipX, kFlipDownY, 0, baseMs + leadMs / 2 });
+    inputQueue_.push_back(PendingInput{ kFlipX, kFlipUpY,   0, baseMs + leadMs });
+    inputQueue_.push_back(PendingInput{ kFlipX, kFlipUpY,   0, baseMs + leadMs + dwellMs / 2 });
+    inputQueue_.push_back(PendingInput{ kFlipX, kFlipDownY, 0, baseMs + leadMs + dwellMs });
+    inputQueue_.push_back(PendingInput{ kFlipX, kFlipDownY, 0, baseMs + leadMs + 60 + dwellMs });
+    inputQueue_.push_back(PendingInput{ 640,    kSafePanY,  0, baseMs + leadMs + 120 + dwellMs });
 }
 
 void ClickteamBridge::queueAction(int lx, int ly, int kind, int delayMs) {
@@ -1298,22 +1482,69 @@ void ClickteamBridge::queueClick(int lx, int ly, int delayMs) {
 
 void ClickteamBridge::tick(int64_t nowMs) {
     lastTickMs_ = nowMs;
+    if (!updateGameReady(nowMs)) {
+        // Away or still settling: keep the queue for later, but never leave a button or key held.
+        releaseSwitchAlt();
+        releaseMouseButton();
+        for (const auto& ev : inputQueue_) {
+            if (ev.kind == 5) postKeyEvent(static_cast<uint32_t>(ev.lx), false);
+        }
+        return;
+    }
     if (inputQueue_.empty()) return;
-    std::vector<PendingInput> remaining;
-    for (const auto& ev : inputQueue_) {
-        if (nowMs >= ev.atMs) {
-            if (ev.kind == 4) {
-                postKeyEvent(static_cast<uint32_t>(ev.lx), true);
-            } else if (ev.kind == 5) {
-                postKeyEvent(static_cast<uint32_t>(ev.lx), false);
-            } else {
-                postMouseEvent(ev.lx, ev.ly, ev.kind);
-            }
+
+    std::stable_sort(inputQueue_.begin(), inputQueue_.end(),
+                     [](const PendingInput& a, const PendingInput& b) { return a.atMs < b.atMs; });
+    // If we are running late, move the whole schedule instead of firing hover, press and release
+    // together: the game samples the mouse once per frame and would miss the click.
+    int64_t late = nowMs - inputQueue_.front().atMs;
+    if (late > 20) {
+        for (auto& ev : inputQueue_) ev.atMs += late;
+        if (lastClickEndMs_ > lastClickDoneMs_) lastClickEndMs_ += late;
+    }
+    size_t sent = 0;
+    for (; sent < inputQueue_.size() && inputQueue_[sent].atMs <= nowMs; ++sent) {
+        const PendingInput& ev = inputQueue_[sent];
+        if (ev.kind == 4 || ev.kind == 5) {
+            postKeyEvent(static_cast<uint32_t>(ev.lx), ev.kind == 4);
         } else {
-            remaining.push_back(ev);
+            postMouseEvent(ev.lx, ev.ly, ev.kind);
+            if (ev.kind == 3) lastClickDoneMs_ = nowMs;
         }
     }
-    inputQueue_.swap(remaining);
+    inputQueue_.erase(inputQueue_.begin(), inputQueue_.begin() + static_cast<std::ptrdiff_t>(sent));
+}
+
+bool ClickteamBridge::readyToFreeze(int64_t nowMs) {
+    if (!hwnd_ || !IsWindow(static_cast<HWND>(hwnd_))) return true;
+    HWND h = static_cast<HWND>(topWindow());
+    // In full screen the game restores the display mode and then minimises itself; wait for the end of that.
+    bool away = !isGameProcessForeground() && (isGameWindowed() || IsIconic(h));
+    if (!away) {
+        leftForegroundMs_ = 0;
+        return false;
+    }
+    if (leftForegroundMs_ == 0) leftForegroundMs_ = nowMs;
+    if (nowMs - leftForegroundMs_ < 80) return false;
+    // It must also have worked through its window messages, or Windows would be left waiting on it.
+    DWORD_PTR res = 0;
+    return SendMessageTimeoutW(h, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 30, &res) != 0;
+}
+
+void ClickteamBridge::pausedTick(int64_t nowMs) {
+    lastTickMs_ = nowMs;
+    if (!paused_ || frozen_ || !procHandle_) return;
+    if (!readyToFreeze(nowMs) && nowMs - pausedAtMs_ < 3000) return;
+    suspendProcess(true);
+    frozen_ = true;
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "pausedTick: game frozen after %lld ms",
+                  static_cast<long long>(nowMs - pausedAtMs_));
+    logLine(buf);
+}
+
+bool ClickteamBridge::isGameForeground() const {
+    return wantFocusUntilMs_ > lastTickMs_ || isGameProcessForeground();
 }
 
 bool ClickteamBridge::isGameProcessForeground() const {
@@ -1322,12 +1553,17 @@ bool ClickteamBridge::isGameProcessForeground() const {
     if (!fg) return false;
     DWORD fgPid = 0;
     GetWindowThreadProcessId(fg, &fgPid);
-    return fgPid == pid_;
+    if (fgPid == pid_) return true;
+    // While frozen, Windows may stand a "ghost" window in for the game's own.
+    using GhostFn = HWND(WINAPI*)(HWND);
+    static const auto hungFromGhost = reinterpret_cast<GhostFn>(reinterpret_cast<void*>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "HungWindowFromGhostWindow")));
+    return frozen_ && hungFromGhost && hwnd_ && hungFromGhost(fg) == static_cast<HWND>(topWindow());
 }
 
 void ClickteamBridge::ensureGameForeground() {
     if (paused_ || !hwnd_ || !IsWindow(static_cast<HWND>(hwnd_))) return;
-    HWND h = static_cast<HWND>(hwnd_);
+    HWND h = static_cast<HWND>(topWindow());
     if (!IsIconic(h) && isGameProcessForeground()) return;
     focusGameWindow();
 }
@@ -1343,7 +1579,7 @@ bool ClickteamBridge::sendLook(int side) {
     }
     int targetPanX = (side < 0) ? 40 : (side > 0) ? 1240 : 640;
     // Never yank the cursor immediately while a button click is in flight — wait until after release.
-    if (mouseButtonDown_ || lastTickMs_ < lastClickEndMs_ + 20) {
+    if (!gameReady_ || mouseButtonDown_ || lastTickMs_ < lastClickEndMs_ + 20) {
         int64_t moveAt = std::max<int64_t>(lastTickMs_, lastClickEndMs_ + 20);
         if (side < 0) {
             inputQueue_.push_back(PendingInput{ 40, kSafePanY, 0, moveAt });
@@ -1463,7 +1699,7 @@ bool ClickteamBridge::sendSetMonitor(bool open) {
     desiredMonitorOpen_ = open;
     monitorRetries_ = 0;
     int64_t baseMs = std::max(lastTickMs_, monitorCooldownUntilMs_);
-    scheduleMonitorSweep(baseMs, 120);
+    scheduleMonitorSweep(baseMs, 120, 60); // retries fall back to a slower sweep
     monitorCheckAtMs_ = baseMs + 850;
     HWND hw = static_cast<HWND>(hwnd_);
     int cw = 0, ch = 0, fg = 0;
@@ -1560,6 +1796,8 @@ bool ClickteamBridge::sendHonkNose() {
 bool ClickteamBridge::sendClickContinue() {
     if (!isConnected()) return false;
     ensureGameForeground();
+    // Leaving the warning screen would end the only safe moment to switch; the caller tries again shortly.
+    if (lastGood_.frame == 0 && windowSwitchPending()) return true;
     queueClick(640, 360, 0);
     return true;
 }
@@ -1610,7 +1848,29 @@ void ClickteamBridge::setPaused(bool paused) {
     char pbuf[96];
     std::snprintf(pbuf, sizeof(pbuf), "setPaused: paused=%d pid=%u", paused_ ? 1 : 0, pid_);
     logLine(pbuf);
-    suspendProcess(paused_);
+    if (paused_) {
+        // The process is frozen later, by pausedTick(), once it has finished giving up the screen.
+        pausedAtMs_ = lastTickMs_;
+        leftForegroundMs_ = 0;
+        wantFocusUntilMs_ = 0;
+        releaseSwitchAlt();
+        releaseMouseButton();
+        return;
+    }
+    if (frozen_) suspendProcess(false);
+    frozen_ = false;
+    gameReady_ = false;
+    readyCandidateMs_ = 0;
+    // Continue every pending schedule where it stopped.
+    int64_t shift = lastTickMs_ - pausedAtMs_;
+    auto resumeTimer = [&](int64_t& at) { if (at > pausedAtMs_) at += shift; };
+    for (auto& ev : inputQueue_) ev.atMs += shift;
+    resumeTimer(lastClickEndMs_);
+    resumeTimer(monitorCheckAtMs_);
+    resumeTimer(monitorCooldownUntilMs_);
+    resumeTimer(lightCheckAtMs_);
+    resumeTimer(centeringDeadlineMs_);
+    resumeTimer(muteNextTryMs_);
 }
 
 void ClickteamBridge::returnToMenu() {
@@ -1622,7 +1882,7 @@ void ClickteamBridge::returnToMenu() {
         setPaused(false);
     }
     if (hwnd_ && IsWindow(static_cast<HWND>(hwnd_))) {
-        PostMessageW(static_cast<HWND>(hwnd_), WM_CLOSE, 0, 0);
+        PostMessageW(static_cast<HWND>(topWindow()), WM_CLOSE, 0, 0);
     }
     if (procHandle_) {
         HANDLE hProc = static_cast<HANDLE>(procHandle_);
@@ -1662,53 +1922,21 @@ void ClickteamBridge::focusGameWindow() {
         if (pid_ != 0) hwnd_ = findMainWindowForPid(pid_);
     }
     if (!hwnd_ || !IsWindow(static_cast<HWND>(hwnd_))) return;
-    HWND h = static_cast<HWND>(hwnd_);
+    HWND h = static_cast<HWND>(topWindow());
     bool iconic = (IsIconic(h) != FALSE);
-    if (!iconic && isGameProcessForeground()) {
-        if (!IsZoomed(h)) {
-            ShowWindow(h, SW_SHOWMAXIMIZED);
-        }
-        logLine("focusGameWindow: already foreground (same pid)");
-        return;
-    }
-    ShowWindow(h, SW_SHOWMAXIMIZED);
-    SetForegroundWindow(h);
-    BringWindowToTop(h);
-    if (!isGameProcessForeground()) {
-        HWND fg = GetForegroundWindow();
-        DWORD curTid = GetCurrentThreadId();
-        DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-        DWORD targetTid = GetWindowThreadProcessId(h, nullptr);
-        bool attachedFg = false;
-        bool attachedTarget = false;
-        if (fgTid != 0 && fgTid != curTid) {
-            attachedFg = (AttachThreadInput(curTid, fgTid, TRUE) != FALSE);
-        }
-        if (targetTid != 0 && targetTid != curTid && targetTid != fgTid) {
-            attachedTarget = (AttachThreadInput(curTid, targetTid, TRUE) != FALSE);
-        }
-        SetForegroundWindow(h);
-        BringWindowToTop(h);
-        if (attachedTarget) AttachThreadInput(curTid, targetTid, FALSE);
-        if (attachedFg) AttachThreadInput(curTid, fgTid, FALSE);
-        if (!isGameProcessForeground()) {
-            Sleep(25);
-            SetForegroundWindow(h);
-            BringWindowToTop(h);
-        }
-    }
-    HWND fgNow = GetForegroundWindow();
-    DWORD fgPidNow = 0;
-    if (fgNow) GetWindowThreadProcessId(fgNow, &fgPidNow);
-    RECT crc{};
-    GetClientRect(h, &crc);
-    char fbuf[224];
-    std::snprintf(fbuf, sizeof(fbuf),
-                  "focusGameWindow: samePid=%d fgMatch=%d fg=0x%p fgPid=%lu hwnd=0x%p iconic=%d client=%ldx%ld",
-                  (pid_ != 0 && fgPidNow == pid_) ? 1 : 0,
-                  (fgNow == h) ? 1 : 0, fgNow, static_cast<unsigned long>(fgPidNow), h,
-                  IsIconic(h) ? 1 : 0,
-                  crc.right - crc.left, crc.bottom - crc.top);
+    if (!iconic && isGameProcessForeground()) return;
+    // Asynchronous on purpose: the game may be busy loading, and attaching to its input queue or sending it
+    // window messages would stall us (and the screen reader) until it answers. tick() retries if needed.
+    ShowWindowAsync(h, iconic ? SW_RESTORE : SW_SHOW);
+    INPUT nudge{};
+    nudge.type = INPUT_MOUSE; // an empty event lets Windows accept SetForegroundWindow from us
+    SendInput(1, &nudge, sizeof(INPUT));
+    BOOL ok = SetForegroundWindow(h);
+    if (wantFocusUntilMs_ <= lastTickMs_) wantFocusUntilMs_ = lastTickMs_ + 4000;
+    nextFocusTryMs_ = lastTickMs_ + 400;
+    char fbuf[128];
+    std::snprintf(fbuf, sizeof(fbuf), "focusGameWindow: accepted=%d iconic=%d windowed=%d",
+                  ok ? 1 : 0, iconic ? 1 : 0, isGameWindowed() ? 1 : 0);
     logLine(fbuf);
 }
 

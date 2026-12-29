@@ -83,6 +83,8 @@ NVDA modifier keys (`Insert`, `Caps Lock`), `Shift`, and `Control` are left unto
 - Includes a **guided step-by-step tutorial** (no deaths, frozen battery) and an **office practice simulator** with custom stereo cues.
 - **Options** covers voice engine (NVDA / SAPI), cue volume, vibration, detail level, subtitles, language (12 languages, English default), keybinds, and death history with tips.
 - Community translations live in `locales/*.json` (Arabic, Chinese Simplified, English, French, German, Italian, Polish, Portuguese Brazil, Russian, Serbian, neutral Spanish, Vietnamese) — see [TRANSLATING.md](TRANSLATING.md) to add or improve a language.
+- Switching to another program (`Alt+Tab`) during a night pauses it. Switch back to the game or to the mod's window to reach the pause menu.
+- The game runs in a window so that pausing and `Alt+Tab` are instant. To keep it in full screen, set `windowed_game=0` in `fnaf_access_win.ini`.
 - Nights 1–5 call subtitles start after the phone rings, stay synced across pauses, and can be toggled from **Options → Narration** or the pause menu.
 - Opening the monitor jumps straight to the camera announcement (no *"Monitor up"* prefix) and names any animatronics first (e.g., *"Freddy, Bonnie and Chica on the show stage, camera 1A"*).
 

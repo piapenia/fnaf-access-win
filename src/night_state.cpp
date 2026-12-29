@@ -45,7 +45,8 @@ NightController::NightController(Prefs& prefs,
                                  std::function<void()> onExitToMenu,
                                  std::function<void()> onFocusAppWindow,
                                  std::function<void()> onOpenPauseHelp,
-                                 std::function<void()> onHideAppWindow)
+                                 std::function<void()> onHideAppWindow,
+                                 std::function<void()> onShowAppWindowQuietly)
     : prefs_(prefs),
       speech_(speech),
       input_(input),
@@ -53,7 +54,8 @@ NightController::NightController(Prefs& prefs,
       onExitToMenu_(std::move(onExitToMenu)),
       onFocusAppWindow_(std::move(onFocusAppWindow)),
       onOpenPauseHelp_(std::move(onOpenPauseHelp)),
-      onHideAppWindow_(std::move(onHideAppWindow)) {}
+      onHideAppWindow_(std::move(onHideAppWindow)),
+      onShowAppWindowQuietly_(std::move(onShowAppWindowQuietly)) {}
 
 void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent intent) {
     bridge_ = bridge;
@@ -71,6 +73,9 @@ void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent in
     nextRetryAttachMs_ = nowMs;
     autoActionAtMs_ = 0;
     autoActionFrame_ = -1;
+    warningClicks_ = 0;
+    autoPaused_ = false;
+    awaySinceMs_ = 0;
     prevFoxyBangCount_ = 0;
     lastTutorialStep_ = -1;
     prevTutorialFoxProgress_ = -1;
@@ -132,8 +137,8 @@ void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent in
                 cur_ = snap;
                 prevFoxyBangCount_ = cur_.foxyBangCount;
                 if (!bridge_->isPractice()) {
+                    bridge_->focusGameWindow(); // before hiding: we may only hand over the foreground while we have it
                     if (onHideAppWindow_) onHideAppWindow_();
-                    bridge_->focusGameWindow();
                 }
                 announceFrameChange(-1, nowMs);
                 prevFrame_ = cur_.frame;
@@ -395,7 +400,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
     case 0:
         msg = tr(prefs_.lang, "night.frame.0");
         if (bridge_ && !bridge_->isPractice() && pendingIntent_ != LaunchIntent::None) {
-            autoActionAtMs_ = nowMs + 600;
+            autoActionAtMs_ = nowMs + 400;
             autoActionFrame_ = 0;
         }
         break;
@@ -411,7 +416,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         }
         if (pendingIntent_ != LaunchIntent::None) {
             msg = tr(prefs_.lang, "night.frame.1_launching");
-            autoActionAtMs_ = nowMs + 850;
+            autoActionAtMs_ = nowMs + 300; // sendTitleOption verifies the selected option and retries
             autoActionFrame_ = 1;
         } else {
             msg = buildFrame1Prompt();
@@ -463,7 +468,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         desiredCamUntilMs_ = 0;
         pendingMonitorDir_ = 0;
         pendingMonitorAtMs_ = 0;
-        if (bridge_ && !bridge_->isPractice()) {
+        if (bridge_ && !bridge_->isPractice() && bridge_->isGameForeground()) {
             bridge_->sendLook(0);
             cur_.lookSide = 0;
             desiredLookSide_ = 0;
@@ -799,7 +804,16 @@ void NightController::processOfficeTick(int64_t nowMs) {
 }
 
 void NightController::tick(int64_t nowMs) {
-    if (!bridge_ || paused_) return;
+    if (!bridge_) return;
+    if (paused_) {
+        bridge_->pausedTick(nowMs);
+        // The game is frozen; if the player switches to it, bring them to the pause menu instead.
+        if (!bridge_->isPractice() && nowMs >= nextAppFocusMs_ && bridge_->isGameForeground()) {
+            nextAppFocusMs_ = nowMs + 600;
+            if (onFocusAppWindow_) onFocusAppWindow_();
+        }
+        return;
+    }
     bridge_->tick(nowMs);
 
     NightSnapshot snap;
@@ -826,8 +840,8 @@ void NightController::tick(int64_t nowMs) {
         }
         cur_ = snap;
         if (firstConnect) {
-            if (onHideAppWindow_) onHideAppWindow_();
             bridge_->focusGameWindow();
+            if (onHideAppWindow_) onHideAppWindow_();
         }
         if (cur_.lookSide == desiredLookSide_) {
             desiredLookUntilMs_ = 0;
@@ -858,6 +872,8 @@ void NightController::tick(int64_t nowMs) {
         autoActionAtMs_ = 0;
         if (cur_.frame == 0 && pendingIntent_ != LaunchIntent::None) {
             bridge_->sendClickContinue();
+            // The warning screen ignores clicks at first, so keep trying for a while.
+            if (++warningClicks_ < 8) autoActionAtMs_ = nowMs + 600;
         } else if (cur_.frame == 1 && pendingIntent_ != LaunchIntent::None) {
             LaunchIntent toLaunch = pendingIntent_;
             pendingIntent_ = LaunchIntent::None;
@@ -868,13 +884,33 @@ void NightController::tick(int64_t nowMs) {
     if (cur_.frame == 3) {
         processOfficeTick(nowMs);
         processTutorialTick(nowMs);
+
+        if (bridge_->isPractice() || bridge_->isGameForeground()) {
+            awaySinceMs_ = 0;
+        } else if (awaySinceMs_ == 0) {
+            awaySinceMs_ = nowMs;
+        } else if (nowMs - awaySinceMs_ >= 150) {
+            autoPause(nowMs);
+        }
     }
 }
 
-void NightController::togglePause(bool paused, int64_t nowMs) {
+void NightController::autoPause(int64_t nowMs) {
+    if (cur_.frame == 3) togglePause(true, nowMs, true);
+}
+
+void NightController::onAppWindowActivated(int64_t nowMs) {
+    if (!paused_ || !autoPaused_) return;
+    autoPaused_ = false;
+    speech_.say("pause", tr(prefs_.lang, "night.pause.enter"), Priority::High, nowMs, true);
+}
+
+void NightController::togglePause(bool paused, int64_t nowMs, bool automatic) {
     if (!bridge_ || paused_ == paused) return;
     paused_ = paused;
     pauseFocus_ = 0;
+    autoPaused_ = paused && automatic;
+    awaySinceMs_ = 0;
 
     if (paused_) {
         pauseStartedMs_ = nowMs;
@@ -887,9 +923,14 @@ void NightController::togglePause(bool paused, int64_t nowMs) {
             uint32_t pid = bridge_->targetProcessId();
             if (pid != 0) input_.setHookTargetPid(pid);
         }
-        if (onFocusAppWindow_) onFocusAppWindow_();
+        nextAppFocusMs_ = nowMs + 600;
         bridge_->setPaused(true);
-        speech_.say("pause", tr(prefs_.lang, "night.pause.enter"), Priority::High, nowMs, true);
+        if (automatic) {
+            if (onShowAppWindowQuietly_) onShowAppWindowQuietly_();
+        } else {
+            if (onFocusAppWindow_) onFocusAppWindow_();
+            speech_.say("pause", tr(prefs_.lang, "night.pause.enter"), Priority::High, nowMs, true);
+        }
     } else {
         if (pauseStartedMs_ > 0 && callStartMs_ > 0) {
             callStartMs_ += (nowMs - pauseStartedMs_);
@@ -902,8 +943,8 @@ void NightController::togglePause(bool paused, int64_t nowMs) {
         }
         bridge_->setPaused(false);
         if (!bridge_->isPractice()) {
-            if (onHideAppWindow_) onHideAppWindow_();
             bridge_->focusGameWindow();
+            if (onHideAppWindow_) onHideAppWindow_();
         }
         if (cur_.frame == 3 && cur_.viewing > 0) {
             speech_.say("pause",

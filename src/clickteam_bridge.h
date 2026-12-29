@@ -82,6 +82,10 @@ public:
 
     bool readSnapshot(NightSnapshot& out, int64_t nowMs) override;
     void tick(int64_t nowMs) override;
+    void pausedTick(int64_t nowMs) override;
+    bool isGameForeground() const override;
+    // Switch the game out of exclusive full screen on its warning screen (default on).
+    void setPreferWindowed(bool prefer) { preferWindowed_ = prefer; }
 
     bool sendLook(int side) override;
     bool sendToggleDoor(int side) override;
@@ -147,7 +151,17 @@ private:
     void postMouseEvent(int lx, int ly, int kind);
     void postKeyEvent(uint32_t vk, bool down);
     void cancelPendingQueue();
-    void scheduleMonitorSweep(int64_t baseMs, int dwellMs);
+    void scheduleMonitorSweep(int64_t baseMs, int dwellMs, int leadMs);
+    void releaseMouseButton();
+    // hwnd_ is Clickteam's inner frame window (right for mouse coordinates). Anything about minimising,
+    // window style or focus must use the top-level window that contains it.
+    void* topWindow() const;
+    bool isGameWindowed() const;
+    bool updateGameReady(int64_t nowMs);
+    void maybeSwitchToWindowed(int64_t nowMs);
+    bool windowSwitchPending() const;
+    void releaseSwitchAlt();
+    bool readyToFreeze(int64_t nowMs);
     void queueAction(int lx, int ly, int kind, int delayMs);
     void queueClick(int lx, int ly, int delayMs);
     void queueKeyTap(uint32_t vk, int delayMs = 0);
@@ -161,6 +175,25 @@ private:
     uint32_t rvaRunApp_ = kRvaRunApp;
     bool probedRunAppRva_ = false;
     void* hwnd_ = nullptr;
+
+    bool preferWindowed_ = true;
+    static constexpr int kMaxWindowedTries = 6;
+    int windowedTries_ = 0;
+    int64_t switchAltDownMs_ = 0;
+    int switchPosts_ = 0;
+    int64_t windowedNextTryMs_ = 0;
+    int64_t windowedWaitUntilMs_ = 0;
+    // The game window is foreground, restored and settled, so mouse and key events may be sent.
+    bool gameReady_ = false;
+    int64_t readyCandidateMs_ = 0;
+    int64_t wantFocusUntilMs_ = 0;
+    int64_t nextFocusTryMs_ = 0;
+    bool frozen_ = false; // process actually suspended (paused_ may still be waiting for a safe moment)
+    int64_t pausedAtMs_ = 0;
+    int64_t leftForegroundMs_ = 0;
+    int64_t lastClickDoneMs_ = 0;
+    std::unordered_map<uint32_t, std::string> nameCache_;
+    int64_t nameCacheAtMs_ = 0;
 
     int oilNameOffset_ = static_cast<int>(kOilNameDefault);
     int oilNameMode_ = 0; // 0=UTF-16LE inline, 1=UTF-16LE ptr, 2=ASCII inline

@@ -9,6 +9,8 @@
 
 #include <chrono>
 #include <cstring>
+#include <future>
+#include <utility>
 
 namespace fa {
 
@@ -48,8 +50,146 @@ SpeechBackend::~SpeechBackend() {
     shutdown();
 }
 
+void SpeechBackend::ensureWorker() {
+    if (worker_.joinable()) return;
+    wakeEvent_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    quitWorker_ = false;
+    worker_ = std::thread([this]() { workerMain(); });
+}
+
+void SpeechBackend::stopWorker() {
+    if (!worker_.joinable()) return;
+    {
+        std::lock_guard<std::mutex> lk(jobMutex_);
+        quitWorker_ = true;
+    }
+    SetEvent(static_cast<HANDLE>(wakeEvent_));
+    worker_.join();
+    CloseHandle(static_cast<HANDLE>(wakeEvent_));
+    wakeEvent_ = nullptr;
+}
+
+void SpeechBackend::workerMain() {
+    HANDLE wake = static_cast<HANDLE>(wakeEvent_);
+    for (;;) {
+        Job job;
+        bool quit = false;
+        {
+            std::lock_guard<std::mutex> lk(jobMutex_);
+            if (!jobs_.empty()) {
+                job = std::move(jobs_.front());
+                jobs_.pop_front();
+            } else {
+                quit = quitWorker_;
+            }
+        }
+        if (job.run) {
+            job.run();
+            continue;
+        }
+        if (quit) return;
+        // Keep pumping messages: SAPI lives in this thread's single-threaded COM apartment.
+        MsgWaitForMultipleObjects(1, &wake, FALSE, INFINITE, QS_ALLINPUT);
+        MSG msg{};
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}
+
+void SpeechBackend::post(bool speech, bool dropPendingSpeech, std::function<void()> fn) {
+    {
+        std::lock_guard<std::mutex> lk(jobMutex_);
+        if (dropPendingSpeech) {
+            for (auto it = jobs_.begin(); it != jobs_.end();) {
+                it = it->speech ? jobs_.erase(it) : it + 1;
+            }
+        }
+        jobs_.push_back(Job{speech, std::move(fn)});
+    }
+    SetEvent(static_cast<HANDLE>(wakeEvent_));
+}
+
+void SpeechBackend::runSync(std::function<void()> fn) {
+    std::promise<void> done;
+    auto finished = done.get_future();
+    post(false, false, [&]() {
+        fn();
+        done.set_value();
+    });
+    finished.wait();
+}
+
 bool SpeechBackend::init(bool preferTolk) {
-    shutdown();
+    ensureWorker();
+    bool ok = false;
+    runSync([&]() { ok = initNow(preferTolk); });
+    return ok;
+}
+
+bool SpeechBackend::initWithMode(int mode) {
+    if (mode != 1) return init(true);
+    ensureWorker();
+    bool ok = false;
+    runSync([&]() {
+        shutdownNow();
+        ok = initSapiNow() || initNow(true); // auto mode if SAPI 5 isn't available
+    });
+    return ok;
+}
+
+void SpeechBackend::applySapiSettings(float rate, float volume) {
+    if (worker_.joinable()) {
+        post(false, false, [this, rate, volume]() { applySapiSettingsNow(rate, volume); });
+    } else {
+        applySapiSettingsNow(rate, volume);
+    }
+}
+
+void SpeechBackend::shutdown() {
+    if (!worker_.joinable()) return;
+    runSync([this]() { shutdownNow(); });
+    stopWorker();
+}
+
+bool SpeechBackend::speak(const std::string& utf8Text, bool interrupt) {
+    if (utf8Text.empty() || kind_ == BackendKind::None || !worker_.joinable()) return false;
+    std::wstring w = utf8ToWide(utf8Text);
+    if (w.empty()) return false;
+    post(true, interrupt, [this, w = std::move(w), interrupt]() { speakNow(w, interrupt); });
+    return true;
+}
+
+bool SpeechBackend::braille(const std::string& utf8Text) {
+    if (utf8Text.empty() || kind_ == BackendKind::None || !worker_.joinable()) return false;
+    std::wstring w = utf8ToWide(utf8Text);
+    if (w.empty()) return false;
+    post(false, false, [this, w = std::move(w)]() { brailleNow(w); });
+    return true;
+}
+
+void SpeechBackend::stop() {
+    if (!worker_.joinable()) return;
+    post(true, true, [this]() { stopNow(); });
+}
+
+bool SpeechBackend::isNvdaRunning() {
+    if (!worker_.joinable()) return false;
+    bool running = false;
+    runSync([&]() { running = isNvdaRunningNow(); });
+    return running;
+}
+
+std::string SpeechBackend::name() {
+    if (!worker_.joinable()) return "none";
+    std::string n;
+    runSync([&]() { n = nameNow(); });
+    return n;
+}
+
+bool SpeechBackend::initNow(bool preferTolk) {
+    shutdownNow();
 
     // 1. Try direct NVDA Controller Client x64 when NVDA is actually running.
     //    (We also support Tolk for multi-screen-reader compatibility.)
@@ -95,44 +235,22 @@ bool SpeechBackend::init(bool preferTolk) {
     }
 
     // 3. Fallback to Windows SAPI 5.
-    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (SUCCEEDED(hr) || hr == S_FALSE) {
-        comInitialized_ = SUCCEEDED(hr);
-    }
-    ISpVoice* voice = nullptr;
-    hr = CoCreateInstance(CLSID_SpVoice, nullptr, CLSCTX_ALL, IID_ISpVoice, reinterpret_cast<void**>(&voice));
-    if (SUCCEEDED(hr) && voice) {
-        sapiVoice_ = voice;
-        kind_ = BackendKind::Sapi5;
-        applySapiSettings(sapiRate_, sapiVolume_);
-        return true;
-    }
-
-    return kind_ != BackendKind::None;
+    return initSapiNow();
 }
 
-bool SpeechBackend::initWithMode(int mode) {
-    if (mode != 1) {
-        return init(true);
-    }
-    shutdown();
+bool SpeechBackend::initSapiNow() {
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (SUCCEEDED(hr) || hr == S_FALSE) {
-        comInitialized_ = SUCCEEDED(hr);
-    }
+    if (SUCCEEDED(hr)) comInitialized_ = true;
     ISpVoice* voice = nullptr;
     hr = CoCreateInstance(CLSID_SpVoice, nullptr, CLSCTX_ALL, IID_ISpVoice, reinterpret_cast<void**>(&voice));
-    if (SUCCEEDED(hr) && voice) {
-        sapiVoice_ = voice;
-        kind_ = BackendKind::Sapi5;
-        applySapiSettings(sapiRate_, sapiVolume_);
-        return true;
-    }
-    // Fallback to auto mode if SAPI 5 isn't available.
-    return init(true);
+    if (FAILED(hr) || !voice) return false;
+    sapiVoice_ = voice;
+    kind_ = BackendKind::Sapi5;
+    applySapiSettingsNow(sapiRate_, sapiVolume_);
+    return true;
 }
 
-void SpeechBackend::applySapiSettings(float rate, float volume) {
+void SpeechBackend::applySapiSettingsNow(float rate, float volume) {
     if (rate < 0.5f) rate = 0.5f;
     if (rate > 2.5f) rate = 2.5f;
     if (volume < 0.0f) volume = 0.0f;
@@ -149,7 +267,7 @@ void SpeechBackend::applySapiSettings(float rate, float volume) {
     static_cast<ISpVoice*>(sapiVoice_)->SetVolume(sapiVol);
 }
 
-void SpeechBackend::shutdown() {
+void SpeechBackend::shutdownNow() {
     if (tolkModule_) {
         if (tolkUnload_) tolkUnload_();
         FreeLibrary(static_cast<HMODULE>(tolkModule_));
@@ -182,7 +300,7 @@ void SpeechBackend::shutdown() {
     kind_ = BackendKind::None;
 }
 
-bool SpeechBackend::isNvdaRunning() const {
+bool SpeechBackend::isNvdaRunningNow() const {
     if (nvdaTest_) {
         return nvdaTest_() == 0;
     }
@@ -193,7 +311,7 @@ bool SpeechBackend::isNvdaRunning() const {
     return false;
 }
 
-std::string SpeechBackend::name() const {
+std::string SpeechBackend::nameNow() const {
     switch (kind_) {
     case BackendKind::Tolk: {
         if (tolkDetect_) {
@@ -219,11 +337,7 @@ std::string SpeechBackend::name() const {
     }
 }
 
-bool SpeechBackend::speak(const std::string& utf8Text, bool interrupt) {
-    if (utf8Text.empty()) return false;
-    std::wstring w = utf8ToWide(utf8Text);
-    if (w.empty()) return false;
-
+bool SpeechBackend::speakNow(const std::wstring& w, bool interrupt) {
     if (kind_ == BackendKind::Tolk && tolkOutput_) {
         return tolkOutput_(w.c_str(), interrupt);
     }
@@ -248,10 +362,7 @@ bool SpeechBackend::speak(const std::string& utf8Text, bool interrupt) {
     return false;
 }
 
-bool SpeechBackend::braille(const std::string& utf8Text) {
-    if (utf8Text.empty()) return false;
-    std::wstring w = utf8ToWide(utf8Text);
-    if (w.empty()) return false;
+bool SpeechBackend::brailleNow(const std::wstring& w) {
     if (kind_ == BackendKind::Tolk && tolkBraille_) {
         return tolkBraille_(w.c_str());
     }
@@ -261,7 +372,7 @@ bool SpeechBackend::braille(const std::string& utf8Text) {
     return false;
 }
 
-void SpeechBackend::stop() {
+void SpeechBackend::stopNow() {
     if (kind_ == BackendKind::Tolk && tolkSilence_) {
         tolkSilence_();
     } else if (kind_ == BackendKind::NvdaDirect && nvdaCancel_ && nvdaTest_ && nvdaTest_() == 0) {

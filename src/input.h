@@ -101,6 +101,8 @@ public:
     void handleKeyDown(uint32_t vk, bool repeat);
     void handleKeyUp(uint32_t vk);
     void poll(int64_t nowMs, std::vector<Action>& outActions);
+    // Signalled by the hook thread when a key is queued, so the main loop can react at once.
+    void* wakeEvent() const { return wakeEvent_; }
 
     bool isGamepadConnected() const { return connectedController_ >= 0; }
     int connectedControllerIndex() const { return connectedController_; }
@@ -144,6 +146,17 @@ private:
         uint16_t leftMotorSpeed;
         uint16_t rightMotorSpeed;
     };
+
+    void queueHookEvent(uint32_t vk, bool isDown);
+
+    void* wakeEvent_ = nullptr;
+    // Keys whose key-down we swallowed and that are still physically held.
+    std::atomic<bool> hookSwallowed_[256] = {};
+    // Insert / Caps Lock as seen by our hook (NVDA hides them from GetAsyncKeyState).
+    std::atomic<bool> screenReaderInsertDown_{false};
+    std::atomic<bool> screenReaderCapsDown_{false};
+    int64_t nextPadScanMs_ = 0;
+    int nextPadSlot_ = 0;
 
     void* xinputModule_ = nullptr;
     unsigned long (*getState_)(unsigned long, void*) = nullptr;
