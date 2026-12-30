@@ -33,7 +33,7 @@ Kho lưu trữ này không bao gồm các tệp gốc của trò chơi. Bạn c�
 
 ## Cài đặt
 
-Tải xuống `FNAF_Access_Windows_Installer.exe` từ [Bản phát hành v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([tải trực tiếp](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), sau đó:
+Tải xuống `FNAF_Access_Windows_Installer.exe` từ [Bản phát hành v1.1](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.1) ([tải trực tiếp](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), sau đó:
 
 1. Chạy `FNAF_Access_Windows_Installer.exe` và chọn ngôn ngữ của bạn (mặc định chọn tiếng Anh; 12 ngôn ngữ được liệt kê theo thứ tự bảng chữ cái).
 2. Trình cài đặt tự động tìm trò chơi trong cùng thư mục hoặc qua Steam. Với bản di động ở thư mục khác, hãy chọn tệp `.exe` hoặc dán đường dẫn.
@@ -52,7 +52,7 @@ Nếu sau này bạn di chuyển thư mục trò chơi, hãy liên kết lại t
 | Xác nhận | `Enter` / `Phím Cách` | `A` |
 | Quay lại | `Escape` | `B` |
 | Đọc lại | `R` | `Y` |
-| Im lặng giọng nói | `Control` | `X` |
+| Im lặng giọng nói | — | `X` |
 | Trợ giúp và hướng dẫn | `F1` | `Back` |
 
 ### Trong đêm chơi
@@ -76,13 +76,13 @@ Các phím bổ trợ của NVDA (`Insert`, `Caps Lock`), `Shift` và `Control` 
 | Đọc lại thông báo gần nhất | `R` | — |
 | Nhắc nhanh phím điều khiển | `F1` | — |
 | Tạm dừng (gồm Trợ giúp và hướng dẫn) | `P` (hoặc `Escape` trong văn phòng) | `Start` |
-| Im lặng giọng nói | `Control` | — |
 
 ## Ghi chú
 
 - Bao gồm **hướng dẫn từng bước** (không bị thua, pin được đóng băng) và **trình mô phỏng luyện tập trong văn phòng** với các tín hiệu âm thanh stereo riêng.
 - **Tùy chọn** cho phép chỉnh bộ đọc giọng nói (NVDA / SAPI), âm lượng tín hiệu, rung tay cầm, mức độ chi tiết, phụ đề, ngôn ngữ (12 ngôn ngữ, mặc định tiếng Anh), tùy chỉnh phím và xem lịch sử tử vong kèm mẹo phòng tránh.
 - Các bản dịch cộng đồng nằm trong `locales/*.json` (tiếng Ả Rập, tiếng Trung Giản thể, tiếng Anh, tiếng Pháp, tiếng Đức, tiếng Ý, tiếng Ba Lan, tiếng Bồ Đào Nha Brazil, tiếng Nga, tiếng Serbia, tiếng Tây Ban Nha trung lập, tiếng Việt) — xem [TRANSLATING.md](../TRANSLATING.md) để thêm hoặc cải thiện bản dịch.
+- Bạn có thể đổi ngôn ngữ bản mod bất cứ lúc nào trong **Tùy chọn → Ngôn ngữ** hoặc ngay trong **menu tạm dừng** khi đang chơi (12 ngôn ngữ xếp theo A–Z). Chuyển sang chương trình khác (`Alt+Tab`) trong đêm chơi sẽ tự động tạm dừng trò chơi bằng chế độ tạm dừng gốc; chuyển lại vào trò chơi hoặc cửa sổ FNAF Access để mở menu tạm dừng.
 - Phụ đề cuộc gọi của các đêm 1–5 bắt đầu sau tiếng chuông điện thoại, luôn đồng bộ khi tạm dừng và có thể bật/tắt trong **Tùy chọn → Thuyết minh** hoặc menu tạm dừng.
 - Khi mở màn hình camera, trò chơi đọc thẳng camera hiện tại (không thêm tiền tố *"Đã bật màn hình"*) và đọc tên các animatronic trước (ví dụ: *"Freddy, Bonnie và Chica trên sân khấu chính, camera 1A"*).
 

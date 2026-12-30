@@ -46,7 +46,7 @@
 
     "app.window_title_night": "FNAF Access — Tryb nocny",
 
-    "menu.hint_bar": "Góra/Dół: nawigacja   Lewo/Prawo: zmiana   Enter/A: wybierz   Esc/B: wstecz   R: powtórz   Ctrl: cisza",
+    "menu.hint_bar": "Góra/Dół: nawigacja   Lewo/Prawo: zmiana   Enter/A: wybierz   Esc/B: wstecz   R: powtórz",
     "menu.yn.on": "włączone",
     "menu.yn.off": "wyłączone",
     "menu.detail.minimal": "minimalny",
@@ -379,7 +379,7 @@
     "night.light.right_unresp": "Prawe światło się nie włącza.",
     "night.light.on_cam_msg": "Naciśnij {monitor} lub Escape, aby wrócić do drzwi biura i używać świateł.",
 
-    "night.quick_controls": "Sterowanie w nocy: {left} i {right} obracają widok krok po kroku przez środek w stronę drzwi lub przełączają kamery. {center} patrzy na środek lub powtarza kamerę. {monitor} otwiera i zamyka monitor kamer. {door} otwiera lub zamyka drzwi, na które patrzysz. Przytrzymaj {light}, aby włączyć światło po stronie, na którą patrzysz, puść, aby wyłączyć. Gdy monitor jest otwarty, klawisze od 1 do 9, 0 i minus przełączają kamery bezpośrednio. {mute} wycisza rozmowę, {transcript} czyta całą rozmowę, {hint} daje wskazówkę taktyczną, {time} godzina, {power} energia, {status} podsumowanie, {describe} opis widoku, {nose} naciśnięcie nosa Freddy, {repeat} powtórzenie, Control cisza, {pause} pauza (lub Escape w biurze), skąd można też otworzyć Pomoc i samouczki.",
+    "night.quick_controls": "Sterowanie w nocy: {left} i {right} obracają widok krok po kroku przez środek w stronę drzwi lub przełączają kamery. {center} patrzy na środek lub powtarza kamerę. {monitor} otwiera i zamyka monitor kamer. {door} otwiera lub zamyka drzwi, na które patrzysz. Przytrzymaj {light}, aby włączyć światło po stronie, na którą patrzysz, puść, aby wyłączyć. Gdy monitor jest otwarty, klawisze od 1 do 9, 0 i minus przełączają kamery bezpośrednio. {mute} wycisza rozmowę, {transcript} czyta całą rozmowę, {hint} daje wskazówkę taktyczną, {time} godzina, {power} energia, {status} podsumowanie, {describe} opis widoku, {nose} naciśnięcie nosa Freddy, {repeat} powtórzenie, {pause} pauza (lub Escape w biurze), skąd można też otworzyć Pomoc i samouczki.",
 
     "night.hint.power_out": "Wskazówka: skończyła się energia. Drzwi, światła i monitor już nie działają. Czekaj — może wybije 6:00 rano, zanim Freddy zaatakuje.",
     "night.hint.golden": "Pilna wskazówka: Golden Freddy jest w twoim biurze! Natychmiast otwórz monitor klawiszem {monitor}, aby zniknął.",
@@ -518,11 +518,11 @@
     "help.controls": [
       "Ta wersja dla Windows korzysta bezpośrednio z NVDA (z obsługą brajla i automatycznym przełączaniem na SAPI 5), zachowując głos i tempo twojego czytnika ekranu bez naruszania klawiszy modyfikujących NVDA ani Shift.",
       "Każdy klawisz akcji w nocy można dostosować w Opcjach, w sekcji Dostosuj klawisze.",
-      "W menu, klawiatura: strzałki w górę i w dół (lub W i S) poruszają się po pozycjach, strzałki w lewo i w prawo (lub A i D) zmieniają wartości, Enter lub Spacja wybiera, Escape cofa, R powtarza bieżący element, Control ucisza mowę.",
+      "W menu, klawiatura: strzałki w górę i w dół (lub W i S) poruszają się po pozycjach, strzałki w lewo i w prawo (lub A i D) zmieniają wartości, Enter lub Spacja wybiera, Escape cofa, a R powtarza bieżący element.",
       "W menu, pad (XInput): krzyżak lub lewy drążek w górę i w dół poruszają się po pozycjach, w lewo i w prawo zmieniają wartości, A wybiera, B cofa, Y powtarza bieżący element, X ucisza mowę.",
       "Podczas nocy, poruszanie się i sterowanie biurem: {left} i {right} obracają widok krok po kroku przez środek w stronę lewych i prawych drzwi (lub przełączają kamery przy otwartym monitorze). {center} patrzy prosto na środek (lub powtarza bieżącą kamerę). {monitor} otwiera i zamyka monitor kamer (Escape również go zamyka). Aby użyć drzwi, musisz na nie patrzeć: {door} otwiera lub zamyka te drzwi, a przytrzymanie {light} włącza światło po tej stronie (puść, aby wyłączyć).",
       "Bezpośrednie skoki do kamer (tylko górny rząd klawiszy, gdy monitor jest otwarty): klawisze od 1 do 9, 0 i minus przełączają kamery od 1A do 7. Nie otwierają monitora z poziomu biura.",
-      "Informacje i funkcje pomocnicze, klawiatura: {time} podaje godzinę, {power} podaje energię i zużycie, {status} odczytuje pełne podsumowanie, {describe} szczegółowo opisuje bieżący widok biura lub kamery, {hint} daje wskazówkę taktyczną, {transcript} odczytuje pełny zapis rozmowy telefonicznej z bieżącej nocy, {mute} wycisza lub rozłącza rozmowę, {nose} naciska nos Freddy, {repeat} powtarza ostatni komunikat, {help} odczytuje szybką listę klawiszy bez pauzowania, Control ucisza mowę, {pause} lub Escape pauzuje (gdzie można też otworzyć Pomoc i samouczki).",
+      "Informacje i funkcje pomocnicze, klawiatura: {time} podaje godzinę, {power} podaje energię i zużycie, {status} odczytuje pełne podsumowanie, {describe} szczegółowo opisuje bieżący widok biura lub kamery, {hint} daje wskazówkę taktyczną, {transcript} odczytuje pełny zapis rozmowy telefonicznej z bieżącej nocy, {mute} wycisza lub rozłącza rozmowę, {nose} naciska nos Freddy, {repeat} powtarza ostatni komunikat, {help} odczytuje szybką listę klawiszy bez pauzowania, {pause} lub Escape pauzuje (gdzie można też otworzyć Pomoc i samouczki).",
       "Podczas nocy, pad (XInput): krzyżak w lewo i w prawo lub lewy drążek obracają widok krok po kroku przez środek albo przełączają kamery; A otwiera lub zamyka drzwi, na które patrzysz; przytrzymanie X włącza światło po tej stronie (puść, aby wyłączyć); Y otwiera i zamyka monitor; B zamyka monitor lub centruje widok; krzyżak w górę podaje godzinę; krzyżak w dół podaje energię; Back/View odczytuje podsumowanie; R3 opisuje scenę; L3 wycisza rozmowę; Start pauzuje.",
       "Zawsze sprawdź słuchawki przed rozpoczęciem nocy: użyj opcji Test alarmu Foxy w Opcjach, aby upewnić się, że dźwięk stereo w lewym uchu działa prawidłowo."
     ],

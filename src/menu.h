@@ -24,6 +24,7 @@ enum class ScreenKind {
     Other,
     Main,
     Options,
+    Language,
     Voice,
     Sound,
     Narration,
@@ -58,6 +59,7 @@ public:
 
     void openMainMenu(int64_t nowMs);
     void openHelpOverlay(int64_t nowMs, std::function<void()> onClose);
+    void openLanguageOverlay(int64_t nowMs, std::function<void()> onClose);
     void handleAction(Action action, int64_t nowMs);
     bool isCapturingKey() const { return capturingKeySlot_ >= 0; }
     void handleKeyCapture(uint32_t vk, int64_t nowMs);
@@ -66,17 +68,19 @@ public:
     size_t stackDepth() const { return stack_.size(); }
     std::string hintBar() const;
     const std::string& lastStatus() const { return lastStatus_; }
+    static std::wstring buildOpenFileFilterWide(const std::string& filterSpec);
 
-    // Direct custom night levels (0..20)
+    // Direct custom night levels (0..20), matching original FNAF 1 defaults (1/3/3/1)
     int customFreddy = 1;
-    int customBonnie = 9;
-    int customChica = 8;
-    int customFoxy = 7;
+    int customBonnie = 3;
+    int customChica = 3;
+    int customFoxy = 1;
 
 private:
     MenuScreen buildMainMenu();
     MenuScreen buildCustomNight();
     MenuScreen buildOptions();
+    MenuScreen buildLanguageMenu();
     MenuScreen buildVoice();
     MenuScreen buildSound();
     MenuScreen buildDeathHistory();

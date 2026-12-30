@@ -46,7 +46,7 @@
 
     "app.window_title_night": "FNAF Access — Noćni režim",
 
-    "menu.hint_bar": "Gore/Dole: pomeranje   Levo/Desno: promena   Enter/A: izaberi   Esc/B: nazad   R: ponovi   Ctrl: utišaj",
+    "menu.hint_bar": "Gore/Dole: pomeranje   Levo/Desno: promena   Enter/A: izaberi   Esc/B: nazad   R: ponovi",
     "menu.yn.on": "uključeno",
     "menu.yn.off": "isključeno",
     "menu.detail.minimal": "minimalno",
@@ -379,7 +379,7 @@
     "night.light.right_unresp": "Desno svetlo neće da se uključi.",
     "night.light.on_cam_msg": "Pritisni {monitor} ili Escape za povratak na vrata kancelarije i korišćenje svetala.",
 
-    "night.quick_controls": "Noćne kontrole: {left} i {right} okreću korak po korak kroz centar ka vratima, ili menjaju kamere. {center} gleda u centar ili ponavlja kameru. {monitor} otvara ili zatvara monitor kamera. {door} otvara ili zatvara vrata u koja gledaš. Drži {light} da uključiš svetlo na strani u koju gledaš, pusti da ga isključiš. Kada je monitor otvoren, tasteri od 1 do 9, 0 i minus prelaze između kamera. {mute} utišava poziv, {transcript} čita ceo poziv, {hint} daje taktički savet, {time} vreme, {power} baterija, {status} sažetak, {describe} opiši pogled, {nose} pritisni nos od Freddy, {repeat} ponovi, Control utišava govor, {pause} pauza (ili Escape u kancelariji), odakle možeš otvoriti i Pomoć i tutorijale.",
+    "night.quick_controls": "Noćne kontrole: {left} i {right} okreću korak po korak kroz centar ka vratima, ili menjaju kamere. {center} gleda u centar ili ponavlja kameru. {monitor} otvara ili zatvara monitor kamera. {door} otvara ili zatvara vrata u koja gledaš. Drži {light} da uključiš svetlo na strani u koju gledaš, pusti da ga isključiš. Kada je monitor otvoren, tasteri od 1 do 9, 0 i minus prelaze između kamera. {mute} utišava poziv, {transcript} čita ceo poziv, {hint} daje taktički savet, {time} vreme, {power} baterija, {status} sažetak, {describe} opiši pogled, {nose} pritisni nos od Freddy, {repeat} ponovi, {pause} pauza (ili Escape u kancelariji), odakle možeš otvoriti i Pomoć i tutorijale.",
 
     "night.hint.power_out": "Savet: nestalo je struje. Vrata, svetla i monitor više ne reaguju. Sačekaj i vidi da li će doći 6 sati ujutru pre nego što Freddy napadne.",
     "night.hint.golden": "Hitan savet: Golden Freddy je u tvojoj kancelariji! Odmah otvori monitor pomoću {monitor} da nestane.",
@@ -518,11 +518,11 @@
     "help.controls": [
       "Ova Windows verzija koristi NVDA direktno (uz podršku za Brajevo pismo i automatski prelazak na SAPI), čuvajući glas i brzinu tvog čitača ekrana bez diranja NVDA modifikatorskih tastera ili tastera Shift.",
       "Svaki taster za noćne radnje može se prilagoditi u Opcije, Prilagodi tastere.",
-      "U menijima, tastatura: strelice Gore i Dole (ili W i S) pomeraju kroz stavke, strelice Levo i Desno (ili A i D) menjaju vrednosti, Enter ili Razmak biraju, Escape vraća nazad, R ponavlja fokusiranu stavku, Control utišava govor.",
+      "U menijima, tastatura: strelice Gore i Dole (ili W i S) pomeraju kroz stavke, strelice Levo i Desno (ili A i D) menjaju vrednosti, Enter ili Razmak biraju, Escape vraća nazad i R ponavlja fokusiranu stavku.",
       "U menijima, džojstik (XInput): krstić ili leva palica Gore i Dole pomeraju kroz stavke, Levo i Desno menjaju vrednosti, A bira, B vraća nazad, Y ponavlja fokusiranu stavku, X utišava govor.",
       "Tokom noći, kretanje i kontrole kancelarije: {left} i {right} okreću korak po korak kroz centar ka levim i desnim vratima (ili menjaju kamere kada je monitor otvoren). {center} gleda pravo u centar (ili ponavlja trenutnu kameru). {monitor} otvara ili zatvara monitor kamera (Escape ga takođe zatvara kada je otvoren). Moraš da gledaš u vrata da bi ih koristio: {door} otvara ili zatvara ta vrata, a držanje {light} uključuje svetlo sa te strane (pusti da ga isključiš).",
       "Direktni skokovi na kamere (samo gornji red brojeva, dok je monitor otvoren): tasteri od 1 do 9, 0 i minus prelaze između kamera od 1A do 7. Oni ne otvaraju monitor iz kancelarije.",
-      "Informacije i pomoćne komande, tastatura: {time} govori sat, {power} govori bateriju i potrošnju, {status} čita puni sažetak, {describe} detaljno opisuje trenutni pogled u kancelariji ili kameru, {hint} daje taktički savet, {transcript} čita ceo transkript telefonskog poziva za trenutnu noć, {mute} utišava ili prekida telefonski poziv, {nose} pritiska nos od Freddy, {repeat} ponavlja poslednje obaveštenje, {help} čita brzu listu noćnih tastera bez pauziranja, Control utišava govor, {pause} ili Escape pauzira (odakle možeš otvoriti i Pomoć i tutorijale).",
+      "Informacije i pomoćne komande, tastatura: {time} govori sat, {power} govori bateriju i potrošnju, {status} čita puni sažetak, {describe} detaljno opisuje trenutni pogled u kancelariji ili kameru, {hint} daje taktički savet, {transcript} čita ceo transkript telefonskog poziva za trenutnu noć, {mute} utišava ili prekida telefonski poziv, {nose} pritiska nos od Freddy, {repeat} ponavlja poslednje obaveštenje, {help} čita brzu listu noćnih tastera bez pauziranja, {pause} ili Escape pauzira (odakle možeš otvoriti i Pomoć i tutorijale).",
       "Tokom noći, džojstik (XInput): krstić Levo i Desno ili leva palica okreću korak po korak kroz centar ili menjaju kamere; A otvara ili zatvara vrata u koja gledaš; drži X da uključiš svetlo na strani u koju gledaš (pusti da ga isključiš); Y otvara ili zatvara monitor; B zatvara monitor ili vraća pogled u centar; krstić Gore govori sat; krstić Dole govori bateriju; Back/View čita sažetak; R3 opisuje scenu; L3 utišava poziv; Start pauzira.",
       "Uvek proveri slušalice pre početka noći: koristi Testiraj Foxy upozorenje u Opcijama da potvrdiš stereo zvuk u levom uhu."
     ],

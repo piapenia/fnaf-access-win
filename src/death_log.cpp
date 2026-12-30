@@ -1,10 +1,10 @@
 #include "death_log.h"
 #include "locale.h"
+#include "prefs.h"
 
 #include <chrono>
 #include <cstdio>
 #include <ctime>
-#include <fstream>
 #include <sstream>
 
 namespace fa {
@@ -40,8 +40,9 @@ int dayNumberLocal(const std::tm& tmVal) {
 std::vector<std::string> readRawLines(const std::string& path) {
     std::vector<std::string> lines;
     if (path.empty()) return lines;
-    std::ifstream in(path);
-    if (!in) return lines;
+    std::string content;
+    if (!readFileUtf8Path(path, content)) return lines;
+    std::istringstream in(content);
     std::string line;
     while (std::getline(in, line)) {
         while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
@@ -54,11 +55,11 @@ std::vector<std::string> readRawLines(const std::string& path) {
 
 void writeRawLines(const std::string& path, const std::vector<std::string>& lines) {
     if (path.empty()) return;
-    std::ofstream out(path, std::ios::trunc);
-    if (!out) return;
+    std::ostringstream out;
     for (const auto& l : lines) {
         out << l << "\n";
     }
+    writeFileAtomicUtf8Path(path, out.str());
 }
 
 } // namespace
@@ -107,7 +108,7 @@ std::vector<DeathEntry> DeathLog::entries() const {
 
 void DeathLog::clear() {
     if (path_.empty()) return;
-    std::remove(path_.c_str());
+    deleteFileUtf8Path(path_);
 }
 
 std::string DeathLog::whoName(const std::string& who, const std::string& lang) {

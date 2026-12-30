@@ -54,6 +54,7 @@ struct Prefs {
     float cueVolume = 0.8f;   // 0.0 .. 1.0
     bool simulateUnlocks = false;
     std::string steamExePath;
+    uint64_t installSeedMtime = 0;
     KeyBindings keys;
 
     void reset();
@@ -72,5 +73,19 @@ struct SaveProgress {
 SaveProgress readFnafSaveFile(const std::string& path = "");
 std::string defaultFnafSavePath();
 std::string defaultSteamExePath();
+
+// UTF-8 <-> UTF-16 helpers and UTF-8-safe file / user-data directory utilities.
+std::wstring utf8ToWidePath(const std::string& utf8);
+std::string wideToUtf8Path(const std::wstring& wide);
+std::wstring getExecutableDirWide();
+std::string getExecutableDirUtf8();
+bool readFileUtf8Path(const std::string& utf8Path, std::string& outBytes);
+bool writeFileAtomicUtf8Path(const std::string& utf8Path, const std::string& bytes);
+bool deleteFileUtf8Path(const std::string& utf8Path);
+bool isDirectoryWritableUtf8(const std::string& utf8Dir);
+std::string resolveUserDataDir(const std::string& exeDirUtf8, const std::string& overrideFallbackDirUtf8 = "");
+bool loadPrefsWithInstallSeed(Prefs& prefs, const std::string& userPrefsPath, const std::string& installPrefsPath);
+void initDebugLogUtf8(const std::string& utf8Path);
+void appendDebugLogLineUtf8(const std::string& utf8Path, const std::string& msg, bool withTimestamp = true);
 
 } // namespace fa

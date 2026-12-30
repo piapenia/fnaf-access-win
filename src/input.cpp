@@ -41,7 +41,25 @@ static bool isTargetForegroundWindow(HWND fg, DWORD targetPid) {
     if (!fg || targetPid == 0) return false;
     DWORD fgPid = 0;
     GetWindowThreadProcessId(fg, &fgPid);
-    return fgPid == targetPid;
+    if (fgPid == targetPid) return true;
+
+    // If Windows DWM temporarily wrapped a slow game window in a "Ghost" window, resolve the underlying HWND.
+    using HungFromGhostFn = HWND(WINAPI*)(HWND);
+    static HungFromGhostFn sHungFromGhost = []() -> HungFromGhostFn {
+        HMODULE u32 = GetModuleHandleW(L"user32.dll");
+        if (!u32) return nullptr;
+        return reinterpret_cast<HungFromGhostFn>(
+            reinterpret_cast<void*>(GetProcAddress(u32, "HungWindowFromGhostWindow")));
+    }();
+    if (sHungFromGhost) {
+        HWND realHwnd = sHungFromGhost(fg);
+        if (realHwnd) {
+            DWORD realPid = 0;
+            GetWindowThreadProcessId(realHwnd, &realPid);
+            if (realPid == targetPid) return true;
+        }
+    }
+    return false;
 }
 
 static LRESULT CALLBACK lowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
@@ -64,11 +82,16 @@ static LRESULT CALLBACK lowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lP
 }
 
 InputManager::InputManager() {
+    wakeEvent_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     rebuildHandledVkTables();
 }
 
 InputManager::~InputManager() {
     shutdown();
+    if (wakeEvent_) {
+        CloseHandle(static_cast<HANDLE>(wakeEvent_));
+        wakeEvent_ = nullptr;
+    }
 }
 
 bool InputManager::init() {
@@ -145,6 +168,8 @@ void InputManager::rebuildHandledVkTables() {
     markPause(VK_ESCAPE);
     markPause('R');
     markPause('P');
+    markPause(VK_F1);
+    markPause(keys_.help);
     markPause(keys_.pause);
 }
 
@@ -173,23 +198,20 @@ void InputManager::setLogPath(const std::string& path) {
 
 void InputManager::logLine(const std::string& msg) const {
     if (logPath_.empty()) return;
-    FILE* f = std::fopen(logPath_.c_str(), "ab");
-    if (!f) return;
-    SYSTEMTIME st{};
-    GetLocalTime(&st);
-    std::fprintf(f, "[%02u:%02u:%02u.%03u] %s\n",
-                 st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, msg.c_str());
-    std::fclose(f);
+    appendDebugLogLineUtf8(logPath_, msg, true);
 }
 
 void InputManager::syncAsyncKeySnapshot() {
     for (int vk = 0; vk < 256; ++vk) {
         bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
         prevAsyncKeyDown_[vk] = down;
-        hookKeyDown_[vk] = down;
+        // Swallowed keys never reach GetAsyncKeyState, so remember them as held ourselves across mode switches.
+        hookKeyDown_[vk] = down || hookSwallowed_[vk].load(std::memory_order_relaxed);
         asyncPendingDownAtMs_[vk] = 0;
         fallbackFiredDown_[vk] = false;
     }
+    hookLCtrlDown_.store((GetAsyncKeyState(VK_LCONTROL) & 0x8000) != 0, std::memory_order_relaxed);
+    hookRCtrlDown_.store((GetAsyncKeyState(VK_RCONTROL) & 0x8000) != 0, std::memory_order_relaxed);
 }
 
 void InputManager::setMode(InputMode mode) {
@@ -231,6 +253,9 @@ void InputManager::hookThreadMain() {
     // Force Win32 message queue creation immediately on this dedicated hook thread.
     MSG msg{};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    for (auto& held : hookSwallowed_) held.store(false, std::memory_order_relaxed);
+    screenReaderInsertDown_.store(false, std::memory_order_relaxed);
+    screenReaderCapsDown_.store(false, std::memory_order_relaxed);
     hookThreadId_.store(GetCurrentThreadId());
 
     HHOOK hh = SetWindowsHookExW(WH_KEYBOARD_LL, lowLevelKeyboardProc, GetModuleHandleW(nullptr), 0);
@@ -291,37 +316,94 @@ void InputManager::uninstallKeyboardHook() {
     }
     hookInstalled_.store(false);
     hookThreadId_.store(0);
+    for (auto& held : hookSwallowed_) held.store(false, std::memory_order_relaxed);
+    screenReaderInsertDown_.store(false, std::memory_order_relaxed);
+    screenReaderCapsDown_.store(false, std::memory_order_relaxed);
     if (gActiveInput == this) {
         gActiveInput = nullptr;
     }
 }
 
-bool InputManager::processHookKey(uint32_t vk, bool isDown, bool /*isExtended*/, bool isAltDown) {
+void InputManager::queueHookEvent(uint32_t vk, bool isDown) {
+    lastHookKeyMs_.store(static_cast<int64_t>(GetTickCount64()));
+    {
+        std::lock_guard<std::mutex> lk(hookQueueMutex_);
+        hookRawQueue_.emplace_back(vk, isDown);
+    }
+    if (wakeEvent_) SetEvent(static_cast<HANDLE>(wakeEvent_));
+}
+
+bool InputManager::processHookKey(uint32_t vk, bool isDown, bool isExtended, bool isAltDown) {
     // Runs on the dedicated WH_KEYBOARD_LL thread: MUST return immediately with zero blocking/RPC!
     int modeInt = inputModeAtomic_.load();
     if (modeInt == 0) return false;
     uint32_t targetPid = hookTargetPidAtomic_.load();
     if (targetPid == 0) return false;
 
-    // Never interfere with NVDA modifiers, bare Shift, Windows key, or Alt+Tab / Alt combos.
-    if (vk == VK_INSERT || vk == VK_CAPITAL || vk == VK_LWIN || vk == VK_RWIN) return false;
-    if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) return false;
-    if (isNvdaModifierDown()) return false;
-    if (isAltDown || vk == VK_LMENU || vk == VK_RMENU || vk == VK_MENU) return false;
+    if (vk == VK_INSERT) screenReaderInsertDown_.store(isDown, std::memory_order_relaxed);
+    if (vk == VK_CAPITAL) screenReaderCapsDown_.store(isDown, std::memory_order_relaxed);
+    if (vk == VK_LCONTROL) hookLCtrlDown_.store(isDown, std::memory_order_relaxed);
+    else if (vk == VK_RCONTROL) hookRCtrlDown_.store(isDown, std::memory_order_relaxed);
+    else if (vk == VK_CONTROL) {
+        hookLCtrlDown_.store(isDown, std::memory_order_relaxed);
+        hookRCtrlDown_.store(isDown, std::memory_order_relaxed);
+    }
+
+    if (vk < 256 && hookSwallowed_[vk].load(std::memory_order_relaxed)) {
+        // The game never saw this key go down: always finish its key-up regardless of active modifier or focus
+        // so held lights never stick and the next press is never dropped as an auto-repeat.
+        if (!isDown) {
+            hookSwallowed_[vk].store(false, std::memory_order_relaxed);
+            queueHookEvent(vk, false);
+            return true;
+        }
+        if (isTargetForegroundWindow(GetForegroundWindow(), targetPid)) {
+            queueHookEvent(vk, true);
+            return true;
+        }
+        return false;
+    }
 
     // Only capture when target game window is foreground.
     HWND fg = GetForegroundWindow();
     if (!isTargetForegroundWindow(fg, targetPid)) return false;
 
+    return processHookKeyAssumingTargetForeground(vk, isDown, isExtended, isAltDown);
+}
+
+bool InputManager::processHookKeyAssumingTargetForeground(uint32_t vk, bool isDown, bool /*isExtended*/, bool isAltDown) {
+    int modeInt = inputModeAtomic_.load();
+    if (modeInt == 0) return false;
+
+    if (vk == VK_INSERT) screenReaderInsertDown_.store(isDown, std::memory_order_relaxed);
+    if (vk == VK_CAPITAL) screenReaderCapsDown_.store(isDown, std::memory_order_relaxed);
+
+    if (vk < 256 && hookSwallowed_[vk].load(std::memory_order_relaxed)) {
+        if (!isDown) hookSwallowed_[vk].store(false, std::memory_order_relaxed);
+        queueHookEvent(vk, isDown);
+        return true;
+    }
+
+    // Never interfere with NVDA modifiers, bare Shift, Windows key, or Alt+Tab / Alt combos.
+    if (vk == VK_INSERT || vk == VK_CAPITAL || vk == VK_LWIN || vk == VK_RWIN) return false;
+    if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) return false;
+    if (screenReaderInsertDown_.load(std::memory_order_relaxed) ||
+        screenReaderCapsDown_.load(std::memory_order_relaxed) ||
+        isNvdaModifierDown()) return false;
+    if (isAltDown || vk == VK_LMENU || vk == VK_RMENU || vk == VK_MENU) return false;
+
     int64_t t = static_cast<int64_t>(GetTickCount64());
 
-    // Pass Ctrl through to NVDA so speech silencing always works immediately.
+    // Never touch or enqueue Ctrl: leave it 100% free for NVDA / screen readers.
+    // Only track press/release state so Ctrl+P cannot trigger Clickteam's native IDA_ACCEL pause dialog.
     if (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL) {
-        if (isDown) {
-            lastHookKeyMs_.store(t);
-            std::lock_guard<std::mutex> lk(hookQueueMutex_);
-            hookRawQueue_.emplace_back(vk, true);
+        if (vk == VK_LCONTROL) hookLCtrlDown_.store(isDown, std::memory_order_relaxed);
+        else if (vk == VK_RCONTROL) hookRCtrlDown_.store(isDown, std::memory_order_relaxed);
+        else {
+            hookLCtrlDown_.store(isDown, std::memory_order_relaxed);
+            hookRCtrlDown_.store(isDown, std::memory_order_relaxed);
         }
+        lastHookKeyMs_.store(t);
         return false;
     }
 
@@ -329,13 +411,22 @@ bool InputManager::processHookKey(uint32_t vk, bool isDown, bool /*isExtended*/,
     bool handled = (modeInt == 1)
         ? nightHandledVk_[vk].load(std::memory_order_relaxed)
         : pauseHandledVk_[vk].load(std::memory_order_relaxed);
-    if (!handled) return false;
-
-    lastHookKeyMs_.store(t);
-    {
-        std::lock_guard<std::mutex> lk(hookQueueMutex_);
-        hookRawQueue_.emplace_back(vk, isDown);
+    if (!handled) {
+        // Always block Ctrl+P from reaching Clickteam's built-in IDA_ACCEL native pause shortcut
+        // even if the user rebound keys_.pause to another key.
+        bool ctrlHeld = hookLCtrlDown_.load(std::memory_order_relaxed) ||
+                        hookRCtrlDown_.load(std::memory_order_relaxed) ||
+                        ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
+        if (vk == 'P' && ctrlHeld) {
+            lastHookKeyMs_.store(t);
+            return true;
+        }
+        return false;
     }
+
+    queueHookEvent(vk, isDown);
+    if (!isDown) return false; // its key-down was not swallowed by us, so let the release pass through too
+    hookSwallowed_[vk].store(true, std::memory_order_relaxed);
     return true;
 }
 
@@ -353,6 +444,8 @@ void InputManager::pollAsyncKeyFallback(int64_t nowMs) {
     }
     if (!isTargetForegroundWindow(fg, hookTargetPid_)) {
         wasTargetForeground_ = false;
+        screenReaderInsertDown_.store(false, std::memory_order_relaxed);
+        screenReaderCapsDown_.store(false, std::memory_order_relaxed);
         std::memset(asyncPendingDownAtMs_, 0, sizeof(asyncPendingDownAtMs_));
         std::memset(prevAsyncKeyDown_, 0, sizeof(prevAsyncKeyDown_));
         std::memset(fallbackFiredDown_, 0, sizeof(fallbackFiredDown_));
@@ -379,9 +472,8 @@ void InputManager::pollAsyncKeyFallback(int64_t nowMs) {
     bool isNight = (mode_ == InputMode::Night);
 
     for (uint32_t vk = 1; vk < 256; ++vk) {
-        bool tracked = (vk == VK_CONTROL) ||
-                       (isNight ? nightHandledVk_[vk].load(std::memory_order_relaxed)
-                                : pauseHandledVk_[vk].load(std::memory_order_relaxed));
+        bool tracked = isNight ? nightHandledVk_[vk].load(std::memory_order_relaxed)
+                               : pauseHandledVk_[vk].load(std::memory_order_relaxed);
         if (!tracked) {
             asyncPendingDownAtMs_[vk] = 0;
             continue;
@@ -395,7 +487,11 @@ void InputManager::pollAsyncKeyFallback(int64_t nowMs) {
                 else mapMenuKeyDown(vk, false);
                 if ((nowMs - lastFallbackRestartMs_) > 3000) {
                     lastFallbackRestartMs_ = nowMs;
-                    logLine("input fallback: hook not installed — retrying install");
+                    ++fallbackRestartCount_;
+                    char fbuf[128];
+                    std::snprintf(fbuf, sizeof(fbuf),
+                                  "input fallback: hook not installed (vk=0x%02X) — retrying install", vk);
+                    logLine(fbuf);
                     installKeyboardHook();
                 }
             } else {
@@ -410,7 +506,11 @@ void InputManager::pollAsyncKeyFallback(int64_t nowMs) {
                 else mapMenuKeyDown(vk, false);
                 if ((nowMs - lastFallbackRestartMs_) > 3000) {
                     lastFallbackRestartMs_ = nowMs;
-                    logLine("input fallback triggered via GetAsyncKeyState — restarting hook thread");
+                    ++fallbackRestartCount_;
+                    char fbuf[128];
+                    std::snprintf(fbuf, sizeof(fbuf),
+                                  "input fallback triggered via GetAsyncKeyState vk=0x%02X — restarting hook thread", vk);
+                    logLine(fbuf);
                     uninstallKeyboardHook();
                     installKeyboardHook();
                 }
@@ -476,11 +576,6 @@ void InputManager::mapMenuKeyDown(uint32_t vk, bool repeat) {
     case 'R':
         if (!repeat) keyQueue_.push_back(Action::Repeat);
         break;
-    case VK_CONTROL:
-    case VK_LCONTROL:
-    case VK_RCONTROL:
-        if (!repeat) keyQueue_.push_back(Action::Silence);
-        break;
     case VK_F1:
         if (!repeat) keyQueue_.push_back(Action::Help);
         break;
@@ -488,19 +583,26 @@ void InputManager::mapMenuKeyDown(uint32_t vk, bool repeat) {
         if (!repeat) keyQueue_.push_back(Action::Pause);
         break;
     default:
+        if (mode_ == InputMode::PauseMenu) {
+            if (vk == keys_.help && !repeat) {
+                keyQueue_.push_back(Action::Help);
+                break;
+            }
+            if (vk == keys_.pause && !repeat) {
+                keyQueue_.push_back(Action::Pause);
+                break;
+            }
+        }
         break;
     }
 }
 
 void InputManager::mapNightKeyDown(uint32_t vk, bool repeat) {
-    // Never swallow/act on NVDA modifiers or bare Shift.
-    if (vk == VK_INSERT || vk == VK_CAPITAL || vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) return;
+    // Never swallow/act on NVDA modifiers, bare Shift, or Ctrl (reserved exclusively for NVDA/screen readers).
+    if (vk == VK_INSERT || vk == VK_CAPITAL ||
+        vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT ||
+        vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL) return;
     if (isNvdaModifierDown()) return;
-
-    if (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL) {
-        if (!repeat) keyQueue_.push_back(Action::Silence);
-        return;
-    }
 
     if (repeat) return;
 
@@ -692,13 +794,22 @@ void InputManager::poll(int64_t nowMs, std::vector<Action>& outActions) {
     int found = -1;
     if (connectedController_ >= 0 && getState_(static_cast<unsigned long>(connectedController_), &st) == 0) {
         found = connectedController_;
-    } else {
+    } else if (nextPadScanMs_ == 0) {
+        // Initial scan across all 4 XInput slots at startup.
+        nextPadScanMs_ = nowMs + 500;
         for (unsigned long i = 0; i < 4; ++i) {
             if (getState_(i, &st) == 0) {
                 found = static_cast<int>(i);
                 break;
             }
         }
+    } else if (nowMs >= nextPadScanMs_) {
+        // Probing empty XInput slots on Windows stalls HID for 1-3 ms; scan one slot every 500 ms while unplugged.
+        nextPadScanMs_ = nowMs + 500;
+        if (getState_(static_cast<unsigned long>(nextPadSlot_), &st) == 0) {
+            found = nextPadSlot_;
+        }
+        nextPadSlot_ = (nextPadSlot_ + 1) % 4;
     }
     if (found < 0) {
         connectedController_ = -1;

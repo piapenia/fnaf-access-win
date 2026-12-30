@@ -46,7 +46,7 @@
 
     "app.window_title_night": "FNAF Access — Modo Noche",
 
-    "menu.hint_bar": "Arriba/Abajo: mover   Izq/Der: cambiar   Enter/A: aceptar   Esc/B: volver   R: repetir   Ctrl: callar",
+    "menu.hint_bar": "Arriba/Abajo: mover   Izq/Der: cambiar   Enter/A: aceptar   Esc/B: volver   R: repetir",
     "menu.yn.on": "activado",
     "menu.yn.off": "desactivado",
     "menu.detail.minimal": "mínimo",
@@ -379,7 +379,7 @@
     "night.light.right_unresp": "La luz derecha no enciende.",
     "night.light.on_cam_msg": "Para volver a las puertas y usar las luces, pulsa {monitor} o Escape.",
 
-    "night.quick_controls": "Controles de la noche: {left} y {right} giran pasando por el centro hacia cada puerta, o cambian de cámara. {center} mira al centro o repite la cámara. {monitor} abre o cierra el monitor de cámaras. {door} abre o cierra la puerta que estás mirando. Mantén presionada {light} para encender la luz del lado que estás mirando y suéltala para apagarla. Con el monitor abierto, las teclas 1 al 9, 0 y guion cambian de cámara. {mute} mutea la llamada, {transcript} lee la llamada completa, {hint} da un consejo táctico, {time} hora, {power} batería, {status} resumen, {describe} describir vista, {nose} tocar la nariz de Freddy, {repeat} repetir, Control callar, {pause} pausa (o Escape en la oficina), donde también tienes Ayuda y tutoriales.",
+    "night.quick_controls": "Controles de la noche: {left} y {right} giran pasando por el centro hacia cada puerta, o cambian de cámara. {center} mira al centro o repite la cámara. {monitor} abre o cierra el monitor de cámaras. {door} abre o cierra la puerta que estás mirando. Mantén presionada {light} para encender la luz del lado que estás mirando y suéltala para apagarla. Con el monitor abierto, las teclas 1 al 9, 0 y guion cambian de cámara. {mute} mutea la llamada, {transcript} lee la llamada completa, {hint} da un consejo táctico, {time} hora, {power} batería, {status} resumen, {describe} describir vista, {nose} tocar la nariz de Freddy, {repeat} repetir, {pause} pausa (o Escape en la oficina), donde también tienes Ayuda y tutoriales.",
 
     "night.hint.power_out": "Consejo: se agotó la batería. Las puertas, las luces y el monitor ya no responden. Espera a ver si llegan las 6 AM antes de que ataque Freddy.",
     "night.hint.golden": "Consejo urgente: ¡Freddy dorado está en la oficina! Abre el monitor de inmediato con {monitor} para que desaparezca.",
@@ -518,11 +518,11 @@
     "help.controls": [
       "Esta versión para Windows se comunica directamente con NVDA (con soporte Braille y respaldo automático a SAPI), respetando tu voz y velocidad sin interferir con las teclas modificadoras de NVDA ni con Shift.",
       "Cada tecla de la noche se puede personalizar en Opciones, Configurar teclas.",
-      "En menús, teclado: Flecha Arriba y Flecha Abajo (o W y S) recorren opciones, Flecha Izquierda y Flecha Derecha (o A y D) cambian valores, Enter o Espacio aceptan, Escape vuelve, R repite la opción actual y Control calla la voz.",
+      "En menús, teclado: Flecha Arriba y Flecha Abajo (o W y S) recorren opciones, Flecha Izquierda y Flecha Derecha (o A y D) cambian valores, Enter o Espacio aceptan, Escape vuelve y R repite la opción actual.",
       "En menús, joystick (XInput): cruceta o palanca izquierda arriba y abajo recorren opciones, izquierda y derecha cambian valores, A acepta, B vuelve, Y repite la opción actual y X calla la voz.",
       "Durante la noche, controles de oficina y movimiento: {left} y {right} giran paso a paso pasando por el centro hacia la puerta izquierda o derecha (o cambian de cámara con el monitor abierto). {center} mira al centro (o repite la cámara actual). {monitor} abre o cierra el monitor de cámaras (Escape también lo cierra si está abierto). Debes mirar hacia una puerta para usarla: {door} abre o cierra esa puerta, y mantener presionada {light} enciende la luz de ese lado (suelta para apagarla).",
       "Salto directo a cámaras (solo fila superior, con el monitor abierto): las teclas 1 a 9, 0 y guion cambian entre las cámaras 1A hasta 7. No abren el monitor desde la oficina.",
-      "Consultas y utilidades, teclado: {time} dice la hora, {power} dice batería y consumo, {status} lee el resumen completo, {describe} describe en detalle la vista actual de la oficina o cámara, {hint} da un consejo táctico, {transcript} lee la llamada telefónica completa de la noche actual, {mute} mutea o cuelga la llamada, {nose} toca la nariz de Freddy, {repeat} repite el último aviso, {help} lee un resumen rápido de las teclas sin pausar, Control calla la voz, {pause} o Escape pausan (desde pausa también puedes abrir Ayuda y tutoriales).",
+      "Consultas y utilidades, teclado: {time} dice la hora, {power} dice batería y consumo, {status} lee el resumen completo, {describe} describe en detalle la vista actual de la oficina o cámara, {hint} da un consejo táctico, {transcript} lee la llamada telefónica completa de la noche actual, {mute} mutea o cuelga la llamada, {nose} toca la nariz de Freddy, {repeat} repite el último aviso, {help} lee un resumen rápido de las teclas sin pausar, {pause} o Escape pausan (desde pausa también puedes abrir Ayuda y tutoriales).",
       "Durante la noche, joystick (XInput): cruceta izquierda y derecha o palanca izquierda giran paso a paso pasando por el centro o cambian de cámara; A abre o cierra la puerta que estás mirando; mantén presionado X para encender la luz del lado que estás mirando (suelta para apagarla); Y abre o cierra el monitor; B cierra el monitor o vuelve al centro; cruceta arriba dice la hora; cruceta abajo dice batería; Back/View lee el resumen; R3 describe la escena; L3 mutea la llamada; Start pausa.",
       "Usa auriculares: en Opciones puedes ejecutar Probar alerta de Foxy para comprobar que los tres pitidos suenan a la izquierda."
     ],

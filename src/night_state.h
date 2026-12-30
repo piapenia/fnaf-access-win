@@ -72,9 +72,12 @@ public:
     virtual int tutorialStep() const { return 0; }
     virtual void advanceTutorialStep() {}
     virtual uint32_t targetProcessId() const { return 0; }
+    virtual bool hasLastProcessExitCode() const { return false; }
+    virtual uint32_t lastProcessExitCode() const { return 0; }
 
     virtual bool readSnapshot(NightSnapshot& out, int64_t nowMs) = 0;
     virtual void tick(int64_t /*nowMs*/) {}
+    virtual bool isGameForeground() const { return true; }
 
     virtual bool sendLook(int side) = 0;                 // -1 left, 0 center, +1 right
     virtual bool sendToggleDoor(int side) = 0;           // -1 left, +1 right
@@ -85,6 +88,7 @@ public:
     virtual bool sendHonkNose() = 0;
     virtual bool sendClickContinue() = 0;
     virtual bool sendTitleOption(LaunchIntent /*intent*/) { return false; }
+    virtual void setCustomNightLevels(int /*freddy*/, int /*bonnie*/, int /*chica*/, int /*foxy*/) {}
     virtual bool sendCustomNightStart() { return false; }
     virtual void setPaused(bool paused) = 0;
     virtual void returnToMenu() = 0;
@@ -111,9 +115,13 @@ public:
                     std::function<void()> onExitToMenu,
                     std::function<void()> onFocusAppWindow = {},
                     std::function<void()> onOpenPauseHelp = {},
-                    std::function<void()> onHideAppWindow = {});
+                    std::function<void()> onHideAppWindow = {},
+                    std::function<void()> onSavePrefs = {},
+                    std::function<void()> onOpenPauseLang = {},
+                    std::function<void()> onShowAppWindowQuietly = {});
 
     void start(INightBridge* bridge, int64_t nowMs, LaunchIntent intent = LaunchIntent::None);
+    void setCustomNightLevels(int freddy, int bonnie, int chica, int foxy);
     void stop();
     bool isActive() const { return bridge_ != nullptr; }
     bool isPaused() const { return paused_; }
@@ -122,6 +130,11 @@ public:
 
     void tick(int64_t nowMs);
     void handleAction(Action action, int64_t nowMs);
+
+    // Pause automatically when the player switches to another program (stays silent and preserves focus).
+    void autoPause(int64_t nowMs);
+    // Announces the pause menu once our window is activated after an autoPause().
+    void onAppWindowActivated(int64_t nowMs);
 
     const NightSnapshot& snapshot() const { return cur_; }
     std::string statusSummaryLines() const;
@@ -136,7 +149,7 @@ private:
     void processOfficeTick(int64_t nowMs);
     void handleDoorTransition(int prevState, int curState, int side, int64_t nowMs);
     void handlePauseAction(Action action, int64_t nowMs);
-    void togglePause(bool paused, int64_t nowMs);
+    void togglePause(bool paused, int64_t nowMs, bool automatic = false);
     void sayNight(const std::string& cat, const std::string& text, Priority prio, int64_t nowMs, bool force = false);
 
     std::string formatHour(int hour) const;
@@ -171,6 +184,9 @@ private:
     std::function<void()> onFocusAppWindow_;
     std::function<void()> onOpenPauseHelp_;
     std::function<void()> onHideAppWindow_;
+    std::function<void()> onSavePrefs_;
+    std::function<void()> onOpenPauseLang_;
+    std::function<void()> onShowAppWindowQuietly_;
 
     INightBridge* bridge_ = nullptr;
     NightSnapshot cur_;
@@ -201,10 +217,18 @@ private:
     bool contextLightHeld_ = false;
     int contextLightSide_ = 0;
     LaunchIntent pendingIntent_ = LaunchIntent::None;
+    LaunchIntent savedStartupIntent_ = LaunchIntent::None;
     LaunchIntent sessionIntent_ = LaunchIntent::None;
+    int customAi_[4] = { 1, 3, 3, 1 };
+    bool hasCustomAi_ = false;
+    bool pendingCustomAutoStart_ = false;
     int lastEndedFrame_ = -1;
     bool everConnected_ = false;
     uint32_t activeHookPid_ = 0;
+    int64_t waitStartMs_ = 0;
+    int64_t firstConnectAtMs_ = 0;
+    int64_t reconnectDeadlineMs_ = 0;
+    int steamRelaunchCount_ = 0;
     int64_t nextRetryAttachMs_ = 0;
     int64_t autoActionAtMs_ = 0;
     int autoActionFrame_ = -1;
@@ -219,6 +243,11 @@ private:
     bool callMutedByUser_ = false;
     bool callSubtitlesActive_ = false;
     int64_t pauseStartedMs_ = 0;
+    bool autoPaused_ = false;
+    bool sawOfficeForeground_ = false;
+    int64_t awaySinceMs_ = 0;
+    int64_t nextAppFocusMs_ = 0;
+    int warningClicks_ = 0;
     int pendingDirectCam_ = -1;
     int64_t pendingDirectCamAtMs_ = 0;
     int64_t pendingCamReadyMs_ = 0;

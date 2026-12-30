@@ -33,7 +33,7 @@ Ce dépôt n'inclut pas les fichiers originaux du jeu. Vous devez disposer de vo
 
 ## Installation
 
-Téléchargez `FNAF_Access_Windows_Installer.exe` depuis la [version v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([téléchargement direct](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), puis :
+Téléchargez `FNAF_Access_Windows_Installer.exe` depuis la [version v1.1](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.1) ([téléchargement direct](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), puis :
 
 1. Lancez `FNAF_Access_Windows_Installer.exe` et choisissez votre langue (l'anglais est sélectionné par défaut ; les 12 langues sont classées par ordre alphabétique).
 2. L'installateur détecte automatiquement le jeu dans le même dossier ou via Steam. Pour une copie portable située ailleurs, sélectionnez le fichier `.exe` ou collez son chemin.
@@ -52,7 +52,7 @@ Si vous déplacez le jeu par la suite, reliez-le à nouveau depuis **Options →
 | Valider | `Entrée` / `Espace` | `A` |
 | Retour | `Échap` | `B` |
 | Répéter | `R` | `Y` |
-| Couper la parole | `Contrôle` | `X` |
+| Couper la parole | — | `X` |
 | Aide et tutoriels | `F1` | `Back` |
 
 ### Pendant la nuit
@@ -76,13 +76,13 @@ Les touches modificatrices de NVDA (`Inser`, `Verr. Maj`), `Maj` et `Contrôle` 
 | Répéter la dernière annonce | `R` | — |
 | Aide rapide des commandes | `F1` | — |
 | Pause (inclut Aide et tutoriels) | `P` (ou `Échap` dans le bureau) | `Start` |
-| Couper la parole | `Contrôle` | — |
 
 ## Notes
 
 - Inclut un **tutoriel guidé étape par étape** (sans mort, batterie figée) et un **simulateur d'entraînement au bureau** avec des signaux sonores stéréo dédiés.
 - **Options** permet de régler le moteur vocal (NVDA / SAPI), le volume des signaux sonores, la vibration, le niveau de détail, les sous-titres, la langue (12 langues, anglais par défaut), la personnalisation des touches et l'historique des morts avec des conseils.
 - Les traductions communautaires se trouvent dans `locales/*.json` (allemand, anglais, arabe, chinois simplifié, espagnol neutre, français, italien, polonais, portugais du Brésil, russe, serbe, vietnamien) — consultez [TRANSLATING.md](../TRANSLATING.md) pour ajouter ou améliorer une langue.
+- Vous pouvez changer la langue du mod à tout moment depuis **Options → Langue** ou directement dans le **menu de pause** en cours de partie (12 langues triées de A à Z). De plus, basculer vers un autre programme (`Alt+Tab`) pendant une nuit met automatiquement le jeu en pause via sa pause native ; revenez au jeu ou à la fenêtre de FNAF Access pour accéder au menu de pause.
 - Les sous-titres des appels des nuits 1 à 5 démarrent après la sonnerie du téléphone, restent synchronisés pendant les pauses et peuvent être activés ou désactivés dans **Options → Narration** ou depuis le menu de pause.
 - Ouvrir le moniteur annonce directement la caméra actuelle (sans préfixe *« Moniteur ouvert »*) et nomme d'abord les animatroniques présents (par exemple : *« Freddy, Bonnie et Chica sur la scène, caméra 1A »*).
 

@@ -31,7 +31,6 @@ Klawiatura:
 - Enter lub Spacja: zatwierdź.
 - Escape: wstecz.
 - R: powtórz bieżący element.
-- Control: ucisz mowę.
 - F1: Pomoc i samouczki.
 
 Pad (XInput):
@@ -59,7 +58,6 @@ Domyślna klawiatura:
 - F1: szybkie przypomnienie klawiszy bez pauzy.
 - P: pauza (lub Escape w biurze). Pomoc i samouczki znajdują się w menu pauzy.
 - Escape: zamknij monitor, jeśli jest otwarty.
-- Control: ucisz mowę.
 
 Pad (XInput):
 - Krzyżak lewo/prawo lub lewy drążek: obrót krok po kroku lub zmiana kamery.
@@ -74,6 +72,7 @@ Warto wiedzieć
 - Menu główne zawiera samouczek krok po kroku (bez przegranej, z zamrożoną energią) oraz symulator treningu w biurze z własnymi dźwiękami stereo.
 - W Opcjach możesz dostosować silnik lektora (NVDA / SAPI), głośność sygnałów, wibracje, poziom szczegółowości, napisy, język (12 języków, domyślnie angielski), przypisanie klawiszy oraz przejrzeć historię śmierci z poradami.
 - Wszystkie tłumaczenia znajdują się w folderze locales\ jako pliki JSON w kodowaniu UTF-8 (angielski, arabski, chiński uproszczony, francuski, hiszpański neutralny, niemiecki, polski, portugalski brazylijski, rosyjski, serbski, wietnamski, włoski). Możesz dodawać i edytować języki bez ponownej kompilacji — zobacz TRANSLATING.md na GitHubie.
+- Język moda można zmienić w dowolnym momencie w menu Opcje -> Język lub bezpośrednio w menu pauzy w trakcie gry. Przełączenie się do innego programu (Alt+Tab) podczas nocy automatycznie wstrzymuje grę bez jej zawieszania; wróć do gry lub do FNAF Access, aby otworzyć menu pauzy.
 - Rozmowy telefoniczne z nocy 1-5 mają napisy zsynchronizowane z momentem rozpoczęcia głosu (po dzwonkach). Zatrzymują się wraz z pauzą gry i można je przełączać w menu Opcje -> Narracja lub w menu pauzy.
 - Otwarcie monitora od razu odczytuje bieżącą kamerę (bez prefiksu „Monitor podniesiony”), a animatroniki są ogłaszane jako pierwsze (np. „Freddy, Bonnie i Chica na scenie, kamera 1A”).
 

@@ -31,7 +31,6 @@ Tastiera:
 - Invio o Spazio: conferma.
 - Escape: indietro.
 - R: ripete la voce corrente.
-- Control: silenzia la voce.
 - F1: Aiuto e tutorial.
 
 Gamepad (XInput):
@@ -59,7 +58,6 @@ Tastiera predefinita:
 - F1: promemoria rapido dei tasti senza mettere in pausa.
 - P: pausa (oppure Escape in ufficio). Aiuto e tutorial si trova dentro il menu di pausa.
 - Escape: chiude il monitor se è aperto.
-- Control: silenzia la voce.
 
 Gamepad (XInput):
 - Croce direzionale sinistra/destra o levetta sinistra: gira passo dopo passo o cambia telecamera.
@@ -74,6 +72,7 @@ Buono a Sapersi
 - Il menu principale include un tutorial guidato passo passo (nessun game over ed energia ferma) e un simulatore di pratica in ufficio con suoni stereo dedicati.
 - Opzioni ti consente di regolare motore vocale (NVDA / SAPI), volume dei segnali sonori, vibrazione, livello di dettaglio, sottotitoli, lingua (12 lingue, inglese predefinito), personalizzazione tasti e consultare la cronologia delle morti con consigli.
 - Tutte le traduzioni si trovano nella cartella locales\ come file JSON UTF-8 (arabo, cinese semplificato, inglese, francese, tedesco, italiano, polacco, portoghese brasiliano, russo, serbo, spagnolo neutro, vietnamita). Puoi aggiungere o modificare lingue senza ricompilare — consulta TRANSLATING.md su GitHub.
+- Puoi cambiare la lingua della mod in qualsiasi momento in Opzioni -> Lingua o direttamente dal menu di pausa in partita. Passare a un altro programma (Alt+Tab) durante una notte mette il gioco in pausa automaticamente senza bloccarlo; torna al gioco o a FNAF Access per aprire il menu di pausa.
 - Le chiamate telefoniche delle notti 1-5 hanno sottotitoli sincronizzati con il momento in cui la voce inizia davvero (dopo gli squilli). Si fermano quando metti in pausa il gioco e si possono attivare o disattivare in Opzioni -> Narrazione o nel menu di pausa.
 - Aprire il monitor legge direttamente la telecamera corrente (senza il prefisso "Monitor aperto" e senza bip di telecamera o monitor), e gli animatronici vengono annunciati per primi (ad esempio, "Freddy, Bonnie e Chica sul palco principale, telecamera 1A").
 

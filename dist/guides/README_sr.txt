@@ -31,7 +31,6 @@ Tastatura:
 - Enter ili Razmak: potvrda.
 - Escape: nazad.
 - R: ponovi trenutnu stavku.
-- Control: utišaj govor.
 - F1: Pomoć i tutorijali.
 
 Džojstik (XInput):
@@ -59,7 +58,6 @@ Podrazumevana tastatura:
 - F1: brzi podsetnik tastera bez pauziranja.
 - P: pauza (ili Escape u kancelariji). Pomoć i tutorijali se nalaze u meniju pauze.
 - Escape: zatvori monitor ako je otvoren.
-- Control: utišaj govor.
 
 Džojstik (XInput):
 - Krstić levo/desno ili leva palica: okretanje korak po korak ili promena kamere.
@@ -74,6 +72,7 @@ Dobro je znati
 - Glavni meni sadrži vođeni tutorijal korak po korak (bez kraja igre, zaustavljena baterija) i simulator vežbe u kancelariji sa sopstvenim stereo zvukovima.
 - U Opcijama možeš podesiti govorni modul (NVDA / SAPI), jačinu zvučnih signala, vibraciju, nivo detalja, titlove, jezik (12 jezika, podrazumevano engleski), prilagoditi tastere i proveriti istoriju smrti sa savetima.
 - Svi prevodi nalaze se u fascikli locales\ kao UTF-8 JSON datoteke (arapski, kineski pojednostavljeni, engleski, francuski, nemački, italijanski, poljski, portugalski Brazil, ruski, srpski, neutralni španski, vijetnamski). Možeš dodavati ili menjati jezike bez ponovnog kompajliranja — pogledaj TRANSLATING.md na GitHub-u.
+- Jezik moda možeš promeniti u bilo kom trenutku u Opcije -> Jezik ili direktno iz menija pauze tokom igre. Prebacivanje na drugi program (Alt+Tab) tokom noći automatski pauzira igru bez zamrzavanja; vrati se u igru ili u FNAF Access da otvoriš meni pauze.
 - Telefonski pozivi za noći 1-5 imaju titlove sinhronizovane sa trenutkom kada glas zaista počinje (posle zvonjenja). Pauziraju se zajedno sa igrom i mogu se uključiti ili isključiti u Opcije -> Naracija ili u meniju pauze.
 - Otvaranje monitora odmah čita trenutnu kameru (bez prefiksa "Monitor otvoren"), a animatronici se navode prvi (npr. "Freddy, Bonnie i Chica na glavnoj bini, kamera 1A").
 

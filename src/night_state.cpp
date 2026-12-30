@@ -45,7 +45,10 @@ NightController::NightController(Prefs& prefs,
                                  std::function<void()> onExitToMenu,
                                  std::function<void()> onFocusAppWindow,
                                  std::function<void()> onOpenPauseHelp,
-                                 std::function<void()> onHideAppWindow)
+                                 std::function<void()> onHideAppWindow,
+                                 std::function<void()> onSavePrefs,
+                                 std::function<void()> onOpenPauseLang,
+                                 std::function<void()> onShowAppWindowQuietly)
     : prefs_(prefs),
       speech_(speech),
       input_(input),
@@ -53,7 +56,21 @@ NightController::NightController(Prefs& prefs,
       onExitToMenu_(std::move(onExitToMenu)),
       onFocusAppWindow_(std::move(onFocusAppWindow)),
       onOpenPauseHelp_(std::move(onOpenPauseHelp)),
-      onHideAppWindow_(std::move(onHideAppWindow)) {}
+      onHideAppWindow_(std::move(onHideAppWindow)),
+      onSavePrefs_(std::move(onSavePrefs)),
+      onOpenPauseLang_(std::move(onOpenPauseLang)),
+      onShowAppWindowQuietly_(std::move(onShowAppWindowQuietly)) {}
+
+void NightController::setCustomNightLevels(int freddy, int bonnie, int chica, int foxy) {
+    customAi_[0] = std::clamp(freddy, 0, 20);
+    customAi_[1] = std::clamp(bonnie, 0, 20);
+    customAi_[2] = std::clamp(chica, 0, 20);
+    customAi_[3] = std::clamp(foxy, 0, 20);
+    hasCustomAi_ = true;
+    if (bridge_) {
+        bridge_->setCustomNightLevels(customAi_[0], customAi_[1], customAi_[2], customAi_[3]);
+    }
+}
 
 void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent intent) {
     bridge_ = bridge;
@@ -64,13 +81,27 @@ void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent in
     pendingDeathLogged_ = false;
     foxySilenceUntilMs_ = 0;
     pendingIntent_ = intent;
+    savedStartupIntent_ = intent;
     sessionIntent_ = intent;
+    pendingCustomAutoStart_ = (intent == LaunchIntent::CustomNight && hasCustomAi_);
+    if (bridge_ && intent == LaunchIntent::CustomNight && hasCustomAi_) {
+        bridge_->setCustomNightLevels(customAi_[0], customAi_[1], customAi_[2], customAi_[3]);
+    }
     lastEndedFrame_ = -1;
     everConnected_ = false;
     activeHookPid_ = 0;
+    waitStartMs_ = nowMs;
+    firstConnectAtMs_ = 0;
+    reconnectDeadlineMs_ = 0;
+    steamRelaunchCount_ = 0;
     nextRetryAttachMs_ = nowMs;
     autoActionAtMs_ = 0;
     autoActionFrame_ = -1;
+    warningClicks_ = 0;
+    autoPaused_ = false;
+    sawOfficeForeground_ = false;
+    awaySinceMs_ = 0;
+    nextAppFocusMs_ = 0;
     prevFoxyBangCount_ = 0;
     lastTutorialStep_ = -1;
     prevTutorialFoxProgress_ = -1;
@@ -82,6 +113,11 @@ void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent in
     callMutedByUser_ = false;
     callSubtitlesActive_ = false;
     pauseStartedMs_ = 0;
+    autoPaused_ = false;
+    sawOfficeForeground_ = false;
+    awaySinceMs_ = 0;
+    nextAppFocusMs_ = 0;
+    warningClicks_ = 0;
     pendingDirectCam_ = -1;
     pendingDirectCamAtMs_ = 0;
     pendingCamReadyMs_ = 0;
@@ -129,11 +165,12 @@ void NightController::start(INightBridge* bridge, int64_t nowMs, LaunchIntent in
             NightSnapshot snap;
             if (bridge_->readSnapshot(snap, nowMs)) {
                 everConnected_ = true;
+                firstConnectAtMs_ = nowMs;
                 cur_ = snap;
                 prevFoxyBangCount_ = cur_.foxyBangCount;
                 if (!bridge_->isPractice()) {
-                    if (onHideAppWindow_) onHideAppWindow_();
                     bridge_->focusGameWindow();
+                    if (onHideAppWindow_) onHideAppWindow_();
                 }
                 announceFrameChange(-1, nowMs);
                 prevFrame_ = cur_.frame;
@@ -153,15 +190,26 @@ void NightController::stop() {
     paused_ = false;
     contextLightHeld_ = false;
     pendingIntent_ = LaunchIntent::None;
+    savedStartupIntent_ = LaunchIntent::None;
     sessionIntent_ = LaunchIntent::None;
+    pendingCustomAutoStart_ = false;
     lastEndedFrame_ = -1;
     everConnected_ = false;
     activeHookPid_ = 0;
+    waitStartMs_ = 0;
+    firstConnectAtMs_ = 0;
+    reconnectDeadlineMs_ = 0;
+    steamRelaunchCount_ = 0;
     autoActionAtMs_ = 0;
     autoActionFrame_ = -1;
     callMutedByUser_ = false;
     callSubtitlesActive_ = false;
     pauseStartedMs_ = 0;
+    autoPaused_ = false;
+    sawOfficeForeground_ = false;
+    awaySinceMs_ = 0;
+    nextAppFocusMs_ = 0;
+    warningClicks_ = 0;
     pendingDirectCam_ = -1;
     pendingDirectCamAtMs_ = 0;
     pendingCamReadyMs_ = 0;
@@ -393,9 +441,12 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
 
     switch (f) {
     case 0:
-        msg = tr(prefs_.lang, "night.frame.0");
+        warningClicks_ = 0;
+        if (!(steamRelaunchCount_ > 0 && prevFrame < 0)) {
+            msg = tr(prefs_.lang, "night.frame.0");
+        }
         if (bridge_ && !bridge_->isPractice() && pendingIntent_ != LaunchIntent::None) {
-            autoActionAtMs_ = nowMs + 600;
+            autoActionAtMs_ = nowMs + 450;
             autoActionFrame_ = 0;
         }
         break;
@@ -411,7 +462,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         }
         if (pendingIntent_ != LaunchIntent::None) {
             msg = tr(prefs_.lang, "night.frame.1_launching");
-            autoActionAtMs_ = nowMs + 850;
+            autoActionAtMs_ = nowMs + 350;
             autoActionFrame_ = 1;
         } else {
             msg = buildFrame1Prompt();
@@ -423,6 +474,9 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
     case 3:
         pendingDeathLogged_ = false;
         pendingIntent_ = LaunchIntent::None;
+        savedStartupIntent_ = LaunchIntent::None;
+        pendingCustomAutoStart_ = false;
+        reconnectDeadlineMs_ = 0;
         autoActionAtMs_ = 0;
         autoActionFrame_ = -1;
         lastEndedFrame_ = -1;
@@ -456,6 +510,9 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         callStartMs_ = callSubtitlesActive_ ? nowMs : 0;
         callCueIndex_ = 0;
         pauseStartedMs_ = 0;
+        autoPaused_ = false;
+        sawOfficeForeground_ = bridge_ && !bridge_->isPractice() && bridge_->isGameForeground();
+        awaySinceMs_ = 0;
         pendingDirectCam_ = -1;
         pendingDirectCamAtMs_ = 0;
         pendingCamReadyMs_ = 0;
@@ -463,7 +520,7 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         desiredCamUntilMs_ = 0;
         pendingMonitorDir_ = 0;
         pendingMonitorAtMs_ = 0;
-        if (bridge_ && !bridge_->isPractice()) {
+        if (bridge_ && !bridge_->isPractice() && bridge_->isGameForeground()) {
             bridge_->sendLook(0);
             cur_.lookSide = 0;
             desiredLookSide_ = 0;
@@ -530,7 +587,13 @@ void NightController::announceFrameChange(int prevFrame, int64_t nowMs) {
         msg = tr(prefs_.lang, "night.frame.11");
         break;
     case 12:
-        msg = tr(prefs_.lang, "night.frame.12");
+        if (bridge_ && !bridge_->isPractice() && pendingCustomAutoStart_) {
+            msg = tr(prefs_.lang, "night.frame.1_launching");
+            autoActionAtMs_ = nowMs + 550;
+            autoActionFrame_ = 12;
+        } else {
+            msg = tr(prefs_.lang, "night.frame.12");
+        }
         break;
     case 13:
         msg = tr(prefs_.lang, "night.frame.13");
@@ -576,7 +639,7 @@ void NightController::processOfficeTick(int64_t nowMs) {
 
     if (cur_.hour != prevHour_ && prefs_.narrPower) {
         std::string h = formatHour(cur_.hour);
-        sayNight("time", trf(prefs_.lang, "night.hour_announce", {{"hour", h}}), Priority::Normal, nowMs, false);
+        sayNight("time", trf(prefs_.lang, "night.hour_announce", {{"hour", h}}), Priority::High, nowMs, false);
     }
 
     if (!justLostPower && cur_.powerPercent != prevPower_ && cur_.powerPercent < prevPower_ && prefs_.narrPower) {
@@ -799,26 +862,89 @@ void NightController::processOfficeTick(int64_t nowMs) {
 }
 
 void NightController::tick(int64_t nowMs) {
-    if (!bridge_ || paused_) return;
+    if (!bridge_) return;
+    if (paused_) {
+        bridge_->tick(nowMs);
+        // If the player Alt+Tabs back to the paused game window, bring them to our accessible Pause Menu.
+        if (!bridge_->isPractice() && nowMs >= nextAppFocusMs_ && bridge_->isGameForeground()) {
+            nextAppFocusMs_ = nowMs + 600;
+            if (onFocusAppWindow_) onFocusAppWindow_();
+            if (autoPaused_) {
+                autoPaused_ = false;
+                speech_.say("pause", tr(prefs_.lang, "night.pause.enter"), Priority::High, nowMs, true);
+            }
+        }
+        return;
+    }
     bridge_->tick(nowMs);
 
     NightSnapshot snap;
     if (!bridge_->isPractice()) {
-        if (!bridge_->isConnected()) {
+        auto handleLiveDisconnect = [&]() -> bool {
             if (everConnected_) {
+                bool cleanExitCode = !bridge_->hasLastProcessExitCode() ||
+                                     (bridge_->lastProcessExitCode() == 0);
+                bool earlyStartupExit = (steamRelaunchCount_ < 2) &&
+                                        (cur_.frame <= 0) &&
+                                        (firstConnectAtMs_ > 0 && (nowMs - firstConnectAtMs_) <= 12000) &&
+                                        cleanExitCode;
+                if (earlyStartupExit) {
+                    // Official Steam builds launched directly call SteamAPI_RestartAppIfNecessary(319510)
+                    // right after Frame 0's ~2.45s fade-in and exit cleanly with code 0 while Steam spawns
+                    // the real game PID. Enter a 25s automatic re-attach window instead of aborting.
+                    ++steamRelaunchCount_;
+                    everConnected_ = false;
+                    firstConnectAtMs_ = 0;
+                    reconnectDeadlineMs_ = nowMs + 25000;
+                    if (savedStartupIntent_ != LaunchIntent::None) {
+                        pendingIntent_ = savedStartupIntent_;
+                    }
+                    prevFrame_ = -1;
+                    cur_ = NightSnapshot{};
+                    autoActionAtMs_ = 0;
+                    autoActionFrame_ = -1;
+                    warningClicks_ = 0;
+                    activeHookPid_ = 0;
+                    input_.setHookTargetPid(0);
+                    nextRetryAttachMs_ = nowMs + 250;
+                    return true;
+                }
                 speech_.say("status", tr(prefs_.lang, "night.game_closed"), Priority::High, nowMs, true);
                 auto exitCb = onExitToMenu_;
                 stop();
                 if (exitCb) exitCb();
-                return;
+                return true;
             }
+            int64_t deadline = (reconnectDeadlineMs_ > 0) ? reconnectDeadlineMs_ : (waitStartMs_ + 35000);
+            if (waitStartMs_ > 0 && nowMs >= deadline) {
+                const char* errKey = (steamRelaunchCount_ > 0) ? "night.game_closed" : "bridge.launch_failed";
+                speech_.say("status", tr(prefs_.lang, errKey), Priority::High, nowMs, true);
+                auto exitCb = onExitToMenu_;
+                stop();
+                if (exitCb) exitCb();
+                return true;
+            }
+            return false;
+        };
+
+        if (!bridge_->isConnected()) {
+            if (handleLiveDisconnect()) return;
             if (nowMs < nextRetryAttachMs_) return;
             nextRetryAttachMs_ = nowMs + 250;
         }
-        if (!bridge_->readSnapshot(snap, nowMs)) return;
+        if (!bridge_->readSnapshot(snap, nowMs)) {
+            if (!bridge_->isConnected()) {
+                handleLiveDisconnect();
+            }
+            return;
+        }
 
         bool firstConnect = !everConnected_;
-        everConnected_ = true;
+        if (firstConnect) {
+            everConnected_ = true;
+            firstConnectAtMs_ = nowMs;
+            reconnectDeadlineMs_ = 0;
+        }
         uint32_t pid = bridge_->targetProcessId();
         if (pid != 0 && pid != activeHookPid_) {
             activeHookPid_ = pid;
@@ -826,8 +952,8 @@ void NightController::tick(int64_t nowMs) {
         }
         cur_ = snap;
         if (firstConnect) {
-            if (onHideAppWindow_) onHideAppWindow_();
             bridge_->focusGameWindow();
+            if (onHideAppWindow_) onHideAppWindow_();
         }
         if (cur_.lookSide == desiredLookSide_) {
             desiredLookUntilMs_ = 0;
@@ -858,23 +984,60 @@ void NightController::tick(int64_t nowMs) {
         autoActionAtMs_ = 0;
         if (cur_.frame == 0 && pendingIntent_ != LaunchIntent::None) {
             bridge_->sendClickContinue();
+            // Warning screen ignores clicks during initial fade-in; keep retrying gently while still on Frame 0.
+            if (++warningClicks_ < 8) {
+                autoActionAtMs_ = nowMs + 600;
+            }
         } else if (cur_.frame == 1 && pendingIntent_ != LaunchIntent::None) {
             LaunchIntent toLaunch = pendingIntent_;
             pendingIntent_ = LaunchIntent::None;
             bridge_->sendTitleOption(toLaunch);
+        } else if (cur_.frame == 12 && pendingCustomAutoStart_) {
+            pendingCustomAutoStart_ = false;
+            if (hasCustomAi_) {
+                bridge_->setCustomNightLevels(customAi_[0], customAi_[1], customAi_[2], customAi_[3]);
+            }
+            bridge_->sendCustomNightStart();
         }
     }
 
     if (cur_.frame == 3) {
         processOfficeTick(nowMs);
         processTutorialTick(nowMs);
+
+        if (!bridge_->isPractice()) {
+            if (bridge_->isGameForeground()) {
+                sawOfficeForeground_ = true;
+                awaySinceMs_ = 0;
+            } else if (sawOfficeForeground_) {
+                if (awaySinceMs_ == 0) {
+                    awaySinceMs_ = nowMs;
+                } else if (nowMs - awaySinceMs_ >= 150) {
+                    autoPause(nowMs);
+                }
+            }
+        }
     }
 }
 
-void NightController::togglePause(bool paused, int64_t nowMs) {
+void NightController::autoPause(int64_t nowMs) {
+    if (cur_.frame == 3 && !paused_) {
+        togglePause(true, nowMs, /*automatic=*/true);
+    }
+}
+
+void NightController::onAppWindowActivated(int64_t nowMs) {
+    if (!paused_ || !autoPaused_) return;
+    autoPaused_ = false;
+    speech_.say("pause", tr(prefs_.lang, "night.pause.enter"), Priority::High, nowMs, true);
+}
+
+void NightController::togglePause(bool paused, int64_t nowMs, bool automatic) {
     if (!bridge_ || paused_ == paused) return;
     paused_ = paused;
     pauseFocus_ = 0;
+    autoPaused_ = paused && automatic;
+    awaySinceMs_ = 0;
 
     if (paused_) {
         pauseStartedMs_ = nowMs;
@@ -887,14 +1050,25 @@ void NightController::togglePause(bool paused, int64_t nowMs) {
             uint32_t pid = bridge_->targetProcessId();
             if (pid != 0) input_.setHookTargetPid(pid);
         }
-        if (onFocusAppWindow_) onFocusAppWindow_();
+        nextAppFocusMs_ = nowMs + 600;
         bridge_->setPaused(true);
-        speech_.say("pause", tr(prefs_.lang, "night.pause.enter"), Priority::High, nowMs, true);
+        if (automatic) {
+            if (onShowAppWindowQuietly_) onShowAppWindowQuietly_();
+        } else {
+            if (onFocusAppWindow_) onFocusAppWindow_();
+            speech_.say("pause", tr(prefs_.lang, "night.pause.enter"), Priority::High, nowMs, true);
+        }
     } else {
-        if (pauseStartedMs_ > 0 && callStartMs_ > 0) {
-            callStartMs_ += (nowMs - pauseStartedMs_);
+        if (pauseStartedMs_ > 0) {
+            int64_t pausedDur = nowMs - pauseStartedMs_;
+            if (callStartMs_ > 0) callStartMs_ += pausedDur;
+            if (firstConnectAtMs_ > 0) firstConnectAtMs_ += pausedDur;
+            if (waitStartMs_ > 0) waitStartMs_ += pausedDur;
+            if (reconnectDeadlineMs_ > 0) reconnectDeadlineMs_ += pausedDur;
+            if (autoActionAtMs_ > 0) autoActionAtMs_ += pausedDur;
         }
         pauseStartedMs_ = 0;
+        autoPaused_ = false;
         input_.setMode(InputMode::Night);
         if (!bridge_->isPractice()) {
             uint32_t pid = bridge_->targetProcessId();
@@ -902,8 +1076,8 @@ void NightController::togglePause(bool paused, int64_t nowMs) {
         }
         bridge_->setPaused(false);
         if (!bridge_->isPractice()) {
-            if (onHideAppWindow_) onHideAppWindow_();
             bridge_->focusGameWindow();
+            if (onHideAppWindow_) onHideAppWindow_();
         }
         if (cur_.frame == 3 && cur_.viewing > 0) {
             speech_.say("pause",
@@ -930,14 +1104,17 @@ void NightController::announcePauseFocus(int64_t nowMs) {
                        : (prefs_.detail == 1) ? "menu.detail.normal"
                                               : "menu.detail.full";
         itemText = trf(prefs_.lang, "night.pause.item_4", {{"detail", tr(prefs_.lang, dk)}});
-    } else if (pauseFocus_ == 5) itemText = tr(prefs_.lang, "night.pause.item_5");
-    else if (pauseFocus_ == 6) itemText = tr(prefs_.lang, "night.pause.item_6");
+    } else if (pauseFocus_ == 5) {
+        itemText = tr(prefs_.lang, "menu.options.language") + ": "
+                 + LocaleManager::instance().displayName(prefs_.lang);
+    } else if (pauseFocus_ == 6) itemText = tr(prefs_.lang, "night.pause.item_5");
+    else if (pauseFocus_ == 7) itemText = tr(prefs_.lang, "night.pause.item_6");
     else itemText = tr(prefs_.lang, "night.pause.item_7");
     speech_.say("pause", itemText, Priority::High, nowMs, true);
 }
 
 void NightController::handlePauseAction(Action action, int64_t nowMs) {
-    static constexpr int kPauseItems = 8;
+    static constexpr int kPauseItems = 9;
     switch (action) {
     case Action::Up:
         if (pauseFocus_ > 0) pauseFocus_--;
@@ -951,10 +1128,17 @@ void NightController::handlePauseAction(Action action, int64_t nowMs) {
     case Action::Right:
         if (pauseFocus_ == 3) {
             prefs_.callSubtitles = !prefs_.callSubtitles;
+            if (onSavePrefs_) onSavePrefs_();
             AudioCues::playMenuBlip(prefs_.cueVolume);
         } else if (pauseFocus_ == 4) {
             int d = (action == Action::Right) ? 1 : -1;
             prefs_.detail = (prefs_.detail + d + 3) % 3;
+            if (onSavePrefs_) onSavePrefs_();
+            AudioCues::playMenuBlip(prefs_.cueVolume);
+        } else if (pauseFocus_ == 5) {
+            int d = (action == Action::Right) ? 1 : -1;
+            prefs_.lang = LocaleManager::instance().nextLocale(prefs_.lang, d);
+            if (onSavePrefs_) onSavePrefs_();
             AudioCues::playMenuBlip(prefs_.cueVolume);
         } else {
             AudioCues::playBoundaryBlip(prefs_.cueVolume);
@@ -963,6 +1147,9 @@ void NightController::handlePauseAction(Action action, int64_t nowMs) {
     case Action::Back:
     case Action::Pause:
         togglePause(false, nowMs);
+        return;
+    case Action::Help:
+        speakQuickNightControls(nowMs);
         return;
     case Action::Silence:
         speech_.stop();
@@ -977,13 +1164,23 @@ void NightController::handlePauseAction(Action action, int64_t nowMs) {
             speech_.say("pause", callFullTranscript(cur_.nightNumber, prefs_.lang), Priority::High, nowMs, true);
         } else if (pauseFocus_ == 3) {
             prefs_.callSubtitles = !prefs_.callSubtitles;
+            if (onSavePrefs_) onSavePrefs_();
             break;
         } else if (pauseFocus_ == 4) {
             prefs_.detail = (prefs_.detail + 1) % 3;
+            if (onSavePrefs_) onSavePrefs_();
             break;
         } else if (pauseFocus_ == 5) {
-            speakQuickNightControls(nowMs);
+            if (onOpenPauseLang_) {
+                onOpenPauseLang_();
+                return;
+            }
+            prefs_.lang = LocaleManager::instance().nextLocale(prefs_.lang, 1);
+            if (onSavePrefs_) onSavePrefs_();
+            break;
         } else if (pauseFocus_ == 6) {
+            speakQuickNightControls(nowMs);
+        } else if (pauseFocus_ == 7) {
             if (onOpenPauseHelp_) onOpenPauseHelp_();
         } else {
             if (bridge_) bridge_->returnToMenu();
@@ -1314,6 +1511,12 @@ void NightController::handleAction(Action action, int64_t nowMs) {
             speakQuickNightControls(nowMs);
             return;
         }
+        if (action == Action::Back && !bridge_->isPractice() && !everConnected_) {
+            auto exitCb = onExitToMenu_;
+            stop();
+            if (exitCb) exitCb();
+            return;
+        }
         if (action == Action::Back && !bridge_->isPractice() &&
             (cur_.frame == 1 || cur_.frame == 4 || cur_.frame == 8 ||
              cur_.frame == 9 || cur_.frame == 11 || cur_.frame == 13)) {
@@ -1360,6 +1563,10 @@ void NightController::handleAction(Action action, int64_t nowMs) {
 
         if (cur_.frame == 12 && !bridge_->isPractice()) {
             if (action == Action::ContextDoor || action == Action::Confirm) {
+                pendingCustomAutoStart_ = false;
+                if (hasCustomAi_) {
+                    bridge_->setCustomNightLevels(customAi_[0], customAi_[1], customAi_[2], customAi_[3]);
+                }
                 bridge_->sendCustomNightStart();
             }
             return;
@@ -1610,19 +1817,22 @@ std::string NightController::pauseMenuText() const {
                    : (prefs_.detail == 1) ? "menu.detail.normal"
                                           : "menu.detail.full";
     std::string detLine = trf(prefs_.lang, "night.pause.item_4", {{"detail", tr(prefs_.lang, dk)}});
+    std::string langLine = tr(prefs_.lang, "menu.options.language") + ": "
+                         + LocaleManager::instance().displayName(prefs_.lang);
 
-    std::string items[8] = {
+    std::string items[9] = {
         tr(prefs_.lang, "night.pause.item_0"),
         tr(prefs_.lang, "night.pause.item_1"),
         tr(prefs_.lang, "night.pause.item_2"),
         subLine,
         detLine,
+        langLine,
         tr(prefs_.lang, "night.pause.item_5"),
         tr(prefs_.lang, "night.pause.item_6"),
         tr(prefs_.lang, "night.pause.item_7"),
     };
     std::string out;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 9; ++i) {
         out += (i == pauseFocus_ ? ">> " : "   ");
         out += items[i];
         out += "\n";

@@ -31,7 +31,6 @@ Bàn phím:
 - Enter hoặc Phím Cách: xác nhận.
 - Escape: quay lại.
 - R: đọc lại mục hiện tại.
-- Control: im lặng giọng nói.
 - F1: Trợ giúp và hướng dẫn.
 
 Tay cầm (XInput):
@@ -59,7 +58,6 @@ Bàn phím mặc định:
 - F1: nhắc nhanh phím điều khiển mà không tạm dừng.
 - P: tạm dừng (hoặc Escape trong văn phòng). Trợ giúp và hướng dẫn nằm trong menu tạm dừng.
 - Escape: đóng màn hình camera nếu đang mở.
-- Control: im lặng giọng nói.
 
 Tay cầm (XInput):
 - D-Pad trái/phải hoặc cần gạt trái: quay từng bước hoặc chuyển camera.
@@ -74,6 +72,7 @@ Thông tin hữu ích
 - Menu chính bao gồm hướng dẫn từng bước (không bị thua, pin đóng băng) và trình mô phỏng luyện tập trong văn phòng với âm thanh stereo riêng.
 - Tùy chọn cho phép chỉnh bộ đọc giọng nói (NVDA / SAPI), âm lượng tín hiệu, rung tay cầm, mức độ chi tiết, phụ đề, ngôn ngữ (12 ngôn ngữ, mặc định tiếng Anh), tùy chỉnh phím và xem lịch sử tử vong kèm mẹo phòng tránh.
 - Mọi bản dịch nằm trong thư mục locales\ dưới dạng tệp JSON UTF-8 (tiếng Ả Rập, tiếng Trung Giản thể, tiếng Anh, tiếng Pháp, tiếng Đức, tiếng Ý, tiếng Ba Lan, tiếng Bồ Đào Nha Brazil, tiếng Nga, tiếng Serbia, tiếng Tây Ban Nha trung lập, tiếng Việt). Bạn có thể thêm hoặc sửa ngôn ngữ mà không cần biên dịch lại — xem TRANSLATING.md trên GitHub.
+- Bạn có thể đổi ngôn ngữ bản mod bất cứ lúc nào trong Tùy chọn -> Ngôn ngữ hoặc ngay trong menu tạm dừng khi đang chơi. Chuyển sang chương trình khác (Alt+Tab) trong đêm chơi sẽ tự động tạm dừng trò chơi mà không làm treo; chuyển lại vào trò chơi hoặc FNAF Access để mở menu tạm dừng.
 - Các cuộc gọi điện thoại đêm 1-5 có phụ đề đồng bộ với thời điểm giọng nói thực sự bắt đầu (sau tiếng chuông). Phụ đề tạm dừng cùng trò chơi và có thể bật/tắt trong Tùy chọn -> Thuyết minh hoặc menu tạm dừng.
 - Khi mở màn hình camera, trò chơi đọc thẳng camera hiện tại (không thêm tiền tố "Đã bật màn hình"), và đọc tên các animatronic trước (ví dụ: "Freddy, Bonnie và Chica trên sân khấu chính, camera 1A").
 

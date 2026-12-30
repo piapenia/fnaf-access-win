@@ -33,7 +33,7 @@ This repository does not include original game files. You need your own Windows 
 
 ## Installation
 
-Download `FNAF_Access_Windows_Installer.exe` from [Release v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([direct download](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), then:
+Download `FNAF_Access_Windows_Installer.exe` from [Release v1.1](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.1) ([direct download](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), then:
 
 1. Run `FNAF_Access_Windows_Installer.exe` and choose your language (English is selected by default; 12 languages are listed alphabetically).
 2. It detects the game automatically in the same folder or via Steam. For portable copies elsewhere, pick the `.exe` or paste the path.
@@ -52,7 +52,7 @@ If you move the game later, re-link it from **Options → Game status → Choose
 | Confirm | `Enter` / `Space` | `A` |
 | Back | `Escape` | `B` |
 | Repeat | `R` | `Y` |
-| Silence speech | `Control` | `X` |
+| Silence speech | — | `X` |
 | Help and tutorials | `F1` | `Back` |
 
 ### During the Night
@@ -76,13 +76,13 @@ NVDA modifier keys (`Insert`, `Caps Lock`), `Shift`, and `Control` are left unto
 | Repeat last announcement | `R` | — |
 | Quick controls reminder | `F1` | — |
 | Pause (includes Help & tutorials) | `P` (or `Escape` in office) | `Start` |
-| Silence speech | `Control` | — |
 
 ## Notes
 
 - Includes a **guided step-by-step tutorial** (no deaths, frozen battery) and an **office practice simulator** with custom stereo cues.
 - **Options** covers voice engine (NVDA / SAPI), cue volume, vibration, detail level, subtitles, language (12 languages, English default), keybinds, and death history with tips.
 - Community translations live in `locales/*.json` (Arabic, Chinese Simplified, English, French, German, Italian, Polish, Portuguese Brazil, Russian, Serbian, neutral Spanish, Vietnamese) — see [TRANSLATING.md](TRANSLATING.md) to add or improve a language.
+- You can switch the mod language anytime from **Options → Language** or directly from the **in-game Pause Menu** (12 languages A–Z). Switching to another program (`Alt+Tab`) during a night pauses it automatically via the game's native pause; switch back to the game or to FNAF Access to open the pause menu.
 - Nights 1–5 call subtitles start after the phone rings, stay synced across pauses, and can be toggled from **Options → Narration** or the pause menu.
 - Opening the monitor jumps straight to the camera announcement (no *"Monitor up"* prefix) and names any animatronics first (e.g., *"Freddy, Bonnie and Chica on the show stage, camera 1A"*).
 

@@ -7,9 +7,12 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <charconv>
+#include <cstdio>
 #include <cstdlib>
-#include <fstream>
+#include <mutex>
 #include <sstream>
+#include <vector>
 
 namespace fa {
 
@@ -115,12 +118,14 @@ std::string vkToDisplayName(uint32_t vk, const std::string& lang) {
 
 void Prefs::reset() {
     std::string keepPath = steamExePath;
+    uint64_t keepSeedMtime = installSeedMtime;
     *this = Prefs{};
     steamExePath = keepPath;
+    installSeedMtime = keepSeedMtime;
     keys.resetDefaults();
 }
 
-static std::wstring utf8ToWideLocal(const std::string& s) {
+std::wstring utf8ToWidePath(const std::string& s) {
     if (s.empty()) return {};
     int needed = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
     if (needed <= 0) return {};
@@ -129,12 +134,177 @@ static std::wstring utf8ToWideLocal(const std::string& s) {
     return out;
 }
 
+std::string wideToUtf8Path(const std::wstring& ws) {
+    if (ws.empty()) return {};
+    int needed = WideCharToMultiByte(CP_UTF8, 0, ws.data(), static_cast<int>(ws.size()), nullptr, 0, nullptr, nullptr);
+    if (needed <= 0) return {};
+    std::string out(static_cast<size_t>(needed), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, ws.data(), static_cast<int>(ws.size()), out.data(), needed, nullptr, nullptr);
+    return out;
+}
+
+std::wstring getExecutableDirWide() {
+    std::vector<wchar_t> buf(1024, L'\0');
+    DWORD len = 0;
+    for (;;) {
+        len = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
+        if (len == 0) return L".";
+        if (len < buf.size() - 1) break;
+        if (buf.size() >= 32768) return L".";
+        buf.resize(buf.size() * 2, L'\0');
+    }
+    std::wstring full(buf.data(), len);
+    size_t pos = full.find_last_of(L"\\/");
+    return (pos != std::wstring::npos) ? full.substr(0, pos) : L".";
+}
+
+std::string getExecutableDirUtf8() {
+    return wideToUtf8Path(getExecutableDirWide());
+}
+
 static bool fileExistsUtf8(const std::string& path) {
     if (path.empty()) return false;
-    std::wstring w = utf8ToWideLocal(path);
+    std::wstring w = utf8ToWidePath(path);
     if (w.empty()) return false;
     DWORD attrs = GetFileAttributesW(w.c_str());
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+bool readFileUtf8Path(const std::string& utf8Path, std::string& outBytes) {
+    outBytes.clear();
+    std::wstring w = utf8ToWidePath(utf8Path);
+    if (w.empty()) return false;
+    HANDLE hf = CreateFileW(w.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hf == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER sz{};
+    if (!GetFileSizeEx(hf, &sz) || sz.QuadPart < 0 || sz.QuadPart > 16LL * 1024LL * 1024LL) {
+        CloseHandle(hf);
+        return false;
+    }
+    size_t total = static_cast<size_t>(sz.QuadPart);
+    outBytes.resize(total);
+    size_t offset = 0;
+    while (offset < total) {
+        DWORD chunk = static_cast<DWORD>(std::min<size_t>(total - offset, 1u << 20));
+        DWORD got = 0;
+        if (!ReadFile(hf, outBytes.data() + offset, chunk, &got, nullptr) || got == 0) {
+            CloseHandle(hf);
+            outBytes.clear();
+            return false;
+        }
+        offset += got;
+    }
+    CloseHandle(hf);
+    return true;
+}
+
+static bool writeRawHandleW(const std::wstring& wpath, const std::string& bytes) {
+    HANDLE hf = CreateFileW(wpath.c_str(), GENERIC_WRITE, 0, nullptr,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hf == INVALID_HANDLE_VALUE) return false;
+    size_t total = bytes.size();
+    size_t offset = 0;
+    while (offset < total) {
+        DWORD chunk = static_cast<DWORD>(std::min<size_t>(total - offset, 1u << 20));
+        DWORD put = 0;
+        if (!WriteFile(hf, bytes.data() + offset, chunk, &put, nullptr) || put != chunk) {
+            CloseHandle(hf);
+            return false;
+        }
+        offset += put;
+    }
+    FlushFileBuffers(hf);
+    CloseHandle(hf);
+    return true;
+}
+
+bool writeFileAtomicUtf8Path(const std::string& utf8Path, const std::string& bytes) {
+    std::wstring w = utf8ToWidePath(utf8Path);
+    if (w.empty()) return false;
+    std::wstring tmpW = w + L".tmp." + std::to_wstring(GetCurrentProcessId());
+    if (writeRawHandleW(tmpW, bytes)) {
+        if (MoveFileExW(tmpW.c_str(), w.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            return true;
+        }
+        DeleteFileW(tmpW.c_str());
+    }
+    return writeRawHandleW(w, bytes);
+}
+
+bool deleteFileUtf8Path(const std::string& utf8Path) {
+    std::wstring w = utf8ToWidePath(utf8Path);
+    if (w.empty()) return false;
+    if (DeleteFileW(w.c_str())) return true;
+    return GetLastError() == ERROR_FILE_NOT_FOUND;
+}
+
+static std::wstring getEnvWide(const wchar_t* name) {
+    DWORD needed = GetEnvironmentVariableW(name, nullptr, 0);
+    if (needed <= 1) return {};
+    std::wstring val(static_cast<size_t>(needed), L'\0');
+    DWORD got = GetEnvironmentVariableW(name, val.data(), needed);
+    if (got == 0 || got >= needed) return {};
+    val.resize(static_cast<size_t>(got));
+    return val;
+}
+
+bool isDirectoryWritableUtf8(const std::string& utf8Dir) {
+    if (utf8Dir.empty()) return false;
+    std::wstring wDir = utf8ToWidePath(utf8Dir);
+    if (wDir.empty()) return false;
+    while (!wDir.empty() && (wDir.back() == L'\\' || wDir.back() == L'/')) {
+        wDir.pop_back();
+    }
+    DWORD attrs = GetFileAttributesW(wDir.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+        return false;
+    }
+    std::wstring probe = wDir + L"\\.~fa_write_probe_" + std::to_wstring(GetCurrentProcessId())
+                       + L"_" + std::to_wstring(GetTickCount64());
+    HANDLE hf = CreateFileW(probe.c_str(), GENERIC_WRITE, 0, nullptr,
+                            CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (hf == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(hf);
+    return true;
+}
+
+static bool ensureDirChainW(const std::wstring& dir) {
+    if (dir.empty()) return false;
+    DWORD attrs = GetFileAttributesW(dir.c_str());
+    if (attrs != INVALID_FILE_ATTRIBUTES) {
+        return (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    }
+    size_t pos = dir.find_last_of(L"\\/");
+    if (pos != std::wstring::npos && pos > 2) {
+        ensureDirChainW(dir.substr(0, pos));
+    }
+    if (CreateDirectoryW(dir.c_str(), nullptr)) return true;
+    return GetLastError() == ERROR_ALREADY_EXISTS;
+}
+
+std::string resolveUserDataDir(const std::string& exeDirUtf8, const std::string& overrideFallbackDirUtf8) {
+    if (isDirectoryWritableUtf8(exeDirUtf8)) {
+        return exeDirUtf8;
+    }
+    std::wstring wFallback;
+    if (!overrideFallbackDirUtf8.empty()) {
+        wFallback = utf8ToWidePath(overrideFallbackDirUtf8);
+    } else {
+        std::wstring base = getEnvWide(L"LOCALAPPDATA");
+        if (base.empty()) base = getEnvWide(L"APPDATA");
+        if (!base.empty()) {
+            while (!base.empty() && (base.back() == L'\\' || base.back() == L'/')) base.pop_back();
+            wFallback = base + L"\\FNAF_Access_Windows";
+        }
+    }
+    if (!wFallback.empty() && ensureDirChainW(wFallback)) {
+        std::string fbUtf8 = wideToUtf8Path(wFallback);
+        if (isDirectoryWritableUtf8(fbUtf8)) {
+            return fbUtf8;
+        }
+    }
+    return exeDirUtf8;
 }
 
 static std::string trim(const std::string& s) {
@@ -144,9 +314,176 @@ static std::string trim(const std::string& s) {
     return s.substr(a, b - a + 1);
 }
 
+static bool getFileWriteTicksUtf8(const std::string& path, uint64_t& outTicks) {
+    outTicks = 0;
+    std::wstring w = utf8ToWidePath(path);
+    if (w.empty()) return false;
+    WIN32_FILE_ATTRIBUTE_DATA fad{};
+    if (!GetFileAttributesExW(w.c_str(), GetFileExInfoStandard, &fad)) return false;
+    ULARGE_INTEGER uli{};
+    uli.LowPart = fad.ftLastWriteTime.dwLowDateTime;
+    uli.HighPart = fad.ftLastWriteTime.dwHighDateTime;
+    outTicks = uli.QuadPart;
+    return true;
+}
+
+static void bumpFileWriteTicksAtLeastUtf8(const std::string& path, uint64_t minTicks) {
+    uint64_t cur = 0;
+    if (getFileWriteTicksUtf8(path, cur) && cur >= minTicks) return;
+    std::wstring w = utf8ToWidePath(path);
+    if (w.empty()) return;
+    HANDLE hf = CreateFileW(w.c_str(), FILE_WRITE_ATTRIBUTES,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hf == INVALID_HANDLE_VALUE) return;
+    ULARGE_INTEGER uli{};
+    uli.QuadPart = minTicks;
+    FILETIME ft{};
+    ft.dwLowDateTime = uli.LowPart;
+    ft.dwHighDateTime = uli.HighPart;
+    SetFileTime(hf, nullptr, nullptr, &ft);
+    CloseHandle(hf);
+}
+
+static void extractInstallSeedOverrides(const std::string& installPrefsPath,
+                                        bool& outHasLang, std::string& outLang,
+                                        bool& outHasExe, std::string& outExe) {
+    outHasLang = false;
+    outHasExe = false;
+    outLang.clear();
+    outExe.clear();
+    std::string content;
+    if (!readFileUtf8Path(installPrefsPath, content)) return;
+    if (content.size() >= 3 &&
+        static_cast<unsigned char>(content[0]) == 0xEF &&
+        static_cast<unsigned char>(content[1]) == 0xBB &&
+        static_cast<unsigned char>(content[2]) == 0xBF) {
+        content.erase(0, 3);
+    }
+    std::istringstream in(content);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = trim(line);
+        if (line.empty() || line[0] == '#' || line[0] == ';' || line[0] == '[') continue;
+        size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string k = trim(line.substr(0, eq));
+        std::string v = trim(line.substr(eq + 1));
+        if (k == "lang" && !v.empty()) {
+            outHasLang = true;
+            if (v == "1") outLang = "en";
+            else if (v == "0") outLang = "es";
+            else outLang = v;
+        } else if (k == "steam_exe_path" && !v.empty()) {
+            outHasExe = true;
+            outExe = v;
+        }
+    }
+}
+
+bool loadPrefsWithInstallSeed(Prefs& prefs, const std::string& userPrefsPath, const std::string& installPrefsPath) {
+    if (fileExistsUtf8(userPrefsPath)) {
+        if (!prefs.load(userPrefsPath)) return false;
+        if (!installPrefsPath.empty() && installPrefsPath != userPrefsPath && fileExistsUtf8(installPrefsPath)) {
+            uint64_t userTicks = 0;
+            uint64_t installTicks = 0;
+            if (getFileWriteTicksUtf8(installPrefsPath, installTicks) && installTicks > 0) {
+                bool installChanged = (prefs.installSeedMtime > 0)
+                    ? (installTicks > prefs.installSeedMtime)
+                    : (getFileWriteTicksUtf8(userPrefsPath, userTicks) && installTicks > userTicks);
+                if (installChanged) {
+                    bool hasLang = false;
+                    bool hasExe = false;
+                    std::string seedLang;
+                    std::string seedExe;
+                    extractInstallSeedOverrides(installPrefsPath, hasLang, seedLang, hasExe, seedExe);
+                    if (hasLang && !seedLang.empty()) prefs.lang = seedLang;
+                    if (hasExe && !seedExe.empty()) prefs.steamExePath = seedExe;
+                    prefs.installSeedMtime = installTicks;
+                    if (prefs.save(userPrefsPath)) {
+                        bumpFileWriteTicksAtLeastUtf8(userPrefsPath, installTicks + 10000ULL);
+                    }
+                } else if (prefs.installSeedMtime == 0) {
+                    prefs.installSeedMtime = installTicks;
+                    prefs.save(userPrefsPath);
+                }
+            }
+        }
+        return true;
+    }
+    if (!installPrefsPath.empty() && installPrefsPath != userPrefsPath && fileExistsUtf8(installPrefsPath)) {
+        uint64_t installTicks = 0;
+        getFileWriteTicksUtf8(installPrefsPath, installTicks);
+        if (prefs.load(installPrefsPath)) {
+            prefs.installSeedMtime = installTicks;
+            if (prefs.save(userPrefsPath) && installTicks > 0) {
+                bumpFileWriteTicksAtLeastUtf8(userPrefsPath, installTicks + 10000ULL);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+static std::mutex& debugLogMutex() {
+    static std::mutex m;
+    return m;
+}
+
+void initDebugLogUtf8(const std::string& utf8Path) {
+    if (utf8Path.empty()) return;
+    std::wstring wpath = utf8ToWidePath(utf8Path);
+    if (wpath.empty()) return;
+    std::lock_guard<std::mutex> lk(debugLogMutex());
+    writeRawHandleW(wpath, "=== FNAF Access Debug Log ===\n");
+}
+
+void appendDebugLogLineUtf8(const std::string& utf8Path, const std::string& msg, bool withTimestamp) {
+    if (utf8Path.empty()) return;
+    std::wstring wpath = utf8ToWidePath(utf8Path);
+    if (wpath.empty()) return;
+
+    std::string line;
+    if (withTimestamp) {
+        SYSTEMTIME st{};
+        GetLocalTime(&st);
+        char prefix[32];
+        std::snprintf(prefix, sizeof(prefix), "[%02u:%02u:%02u.%03u] ",
+                      st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+        line = prefix;
+    }
+    line += msg;
+    if (line.empty() || line.back() != '\n') line.push_back('\n');
+
+    std::lock_guard<std::mutex> lk(debugLogMutex());
+    HANDLE hf = CreateFileW(wpath.c_str(), FILE_APPEND_DATA,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hf == INVALID_HANDLE_VALUE) return;
+    DWORD put = 0;
+    WriteFile(hf, line.data(), static_cast<DWORD>(line.size()), &put, nullptr);
+    CloseHandle(hf);
+}
+
+static float parseFloatInvariant(const std::string& s, float fallback) {
+    float val = fallback;
+    auto res = std::from_chars(s.data(), s.data() + s.size(), val);
+    if (res.ec == std::errc{}) {
+        return val;
+    }
+    return fallback;
+}
+
 bool Prefs::load(const std::string& path) {
-    std::ifstream in(path);
-    if (!in.is_open()) return false;
+    std::string content;
+    if (!readFileUtf8Path(path, content)) return false;
+    if (content.size() >= 3 &&
+        static_cast<unsigned char>(content[0]) == 0xEF &&
+        static_cast<unsigned char>(content[1]) == 0xBB &&
+        static_cast<unsigned char>(content[2]) == 0xBF) {
+        content.erase(0, 3);
+    }
+    std::istringstream in(content);
     std::string line;
     while (std::getline(in, line)) {
         line = trim(line);
@@ -168,12 +505,13 @@ bool Prefs::load(const std::string& path) {
         else if (k == "narr_events") narrEvents = (v != "0");
         else if (k == "call_subtitles") callSubtitles = (v != "0");
         else if (k == "voice_backend") voiceBackend = std::clamp(std::atoi(v.c_str()), 0, 1);
-        else if (k == "sapi_rate") sapiRate = std::clamp(static_cast<float>(std::atof(v.c_str())), 0.5f, 2.5f);
-        else if (k == "sapi_volume") sapiVolume = std::clamp(static_cast<float>(std::atof(v.c_str())), 0.1f, 1.0f);
+        else if (k == "sapi_rate") sapiRate = std::clamp(parseFloatInvariant(v, sapiRate), 0.5f, 2.5f);
+        else if (k == "sapi_volume") sapiVolume = std::clamp(parseFloatInvariant(v, sapiVolume), 0.1f, 1.0f);
         else if (k == "vibration") vibration = (v != "0");
-        else if (k == "cue_volume") cueVolume = std::clamp(static_cast<float>(std::atof(v.c_str())), 0.0f, 1.0f);
+        else if (k == "cue_volume") cueVolume = std::clamp(parseFloatInvariant(v, cueVolume), 0.0f, 1.0f);
         else if (k == "simulate_unlocks") simulateUnlocks = (v != "0");
         else if (k == "steam_exe_path") steamExePath = v;
+        else if (k == "install_seed_mtime") installSeedMtime = std::strtoull(v.c_str(), nullptr, 10);
         else {
             for (const auto& spec : keybindSpecs()) {
                 if (k == spec.iniKey) {
@@ -190,8 +528,8 @@ bool Prefs::load(const std::string& path) {
 }
 
 bool Prefs::save(const std::string& path) const {
-    std::ofstream out(path, std::ios::trunc);
-    if (!out.is_open()) return false;
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
     out << "[fnaf_access_win]\n";
     out << "reader_enabled=" << (readerEnabled ? 1 : 0) << "\n";
     out << "lang=" << lang << "\n";
@@ -208,17 +546,22 @@ bool Prefs::save(const std::string& path) const {
     out << "cue_volume=" << cueVolume << "\n";
     out << "simulate_unlocks=" << (simulateUnlocks ? 1 : 0) << "\n";
     out << "steam_exe_path=" << steamExePath << "\n";
+    if (installSeedMtime > 0) {
+        out << "install_seed_mtime=" << installSeedMtime << "\n";
+    }
     for (const auto& spec : keybindSpecs()) {
         out << spec.iniKey << "=" << (keys.*(spec.field)) << "\n";
     }
-    return true;
+    return writeFileAtomicUtf8Path(path, out.str());
 }
 
 std::string defaultFnafSavePath() {
-    char buf[MAX_PATH] = {};
-    DWORD n = GetEnvironmentVariableA("APPDATA", buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return {};
-    return std::string(buf) + "\\MMFApplications\\freddy";
+    std::wstring appData = getEnvWide(L"APPDATA");
+    if (appData.empty()) return {};
+    while (!appData.empty() && (appData.back() == L'\\' || appData.back() == L'/')) {
+        appData.pop_back();
+    }
+    return wideToUtf8Path(appData) + "\\MMFApplications\\freddy";
 }
 
 std::string defaultSteamExePath() {
@@ -236,50 +579,56 @@ std::string defaultSteamExePath() {
         return {};
     };
 
-    // 1. Query Steam install path from registry and parse libraryfolders.vdf (multi-drive Steam support).
+    // 1. Query Steam install path from registry using wide APIs and parse libraryfolders.vdf.
     HKEY hKey = nullptr;
-    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Valve\\Steam", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        char regPath[MAX_PATH] = {};
-        DWORD regSize = sizeof(regPath);
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
         DWORD regType = 0;
-        if (RegQueryValueExA(hKey, "SteamPath", nullptr, &regType,
-                             reinterpret_cast<LPBYTE>(regPath), &regSize) == ERROR_SUCCESS &&
-            (regType == REG_SZ || regType == REG_EXPAND_SZ) && regPath[0] != '\0') {
-            std::string steamRoot(regPath);
-            std::string direct = checkLib(steamRoot);
-            if (!direct.empty()) {
-                RegCloseKey(hKey);
-                return direct;
-            }
-            for (char& c : steamRoot) {
-                if (c == '/') c = '\\';
-            }
-            while (!steamRoot.empty() && steamRoot.back() == '\\') steamRoot.pop_back();
-            std::ifstream vdf(steamRoot + "\\steamapps\\libraryfolders.vdf");
-            if (vdf.is_open()) {
-                std::string line;
-                while (std::getline(vdf, line)) {
-                    size_t keyPos = line.find("\"path\"");
-                    if (keyPos == std::string::npos) continue;
-                    size_t q1 = line.find('"', keyPos + 6);
-                    if (q1 == std::string::npos) continue;
-                    size_t q2 = line.find('"', q1 + 1);
-                    if (q2 == std::string::npos) continue;
-                    std::string raw = line.substr(q1 + 1, q2 - q1 - 1);
-                    std::string unescaped;
-                    unescaped.reserve(raw.size());
-                    for (size_t i = 0; i < raw.size(); ++i) {
-                        if (raw[i] == '\\' && i + 1 < raw.size() && raw[i + 1] == '\\') {
-                            unescaped.push_back('\\');
-                            ++i;
-                        } else {
-                            unescaped.push_back(raw[i]);
-                        }
-                    }
-                    std::string found = checkLib(unescaped);
-                    if (!found.empty()) {
+        DWORD regBytes = 0;
+        if (RegQueryValueExW(hKey, L"SteamPath", nullptr, &regType, nullptr, &regBytes) == ERROR_SUCCESS &&
+            (regType == REG_SZ || regType == REG_EXPAND_SZ) && regBytes >= sizeof(wchar_t)) {
+            std::wstring wRegPath(regBytes / sizeof(wchar_t) + 1, L'\0');
+            if (RegQueryValueExW(hKey, L"SteamPath", nullptr, &regType,
+                                 reinterpret_cast<LPBYTE>(wRegPath.data()), &regBytes) == ERROR_SUCCESS) {
+                wRegPath.resize(std::wcslen(wRegPath.c_str()));
+                if (!wRegPath.empty()) {
+                    std::string steamRoot = wideToUtf8Path(wRegPath);
+                    std::string direct = checkLib(steamRoot);
+                    if (!direct.empty()) {
                         RegCloseKey(hKey);
-                        return found;
+                        return direct;
+                    }
+                    for (char& c : steamRoot) {
+                        if (c == '/') c = '\\';
+                    }
+                    while (!steamRoot.empty() && steamRoot.back() == '\\') steamRoot.pop_back();
+                    std::string vdfBytes;
+                    if (readFileUtf8Path(steamRoot + "\\steamapps\\libraryfolders.vdf", vdfBytes)) {
+                        std::istringstream vdf(vdfBytes);
+                        std::string line;
+                        while (std::getline(vdf, line)) {
+                            size_t keyPos = line.find("\"path\"");
+                            if (keyPos == std::string::npos) continue;
+                            size_t q1 = line.find('"', keyPos + 6);
+                            if (q1 == std::string::npos) continue;
+                            size_t q2 = line.find('"', q1 + 1);
+                            if (q2 == std::string::npos) continue;
+                            std::string raw = line.substr(q1 + 1, q2 - q1 - 1);
+                            std::string unescaped;
+                            unescaped.reserve(raw.size());
+                            for (size_t i = 0; i < raw.size(); ++i) {
+                                if (raw[i] == '\\' && i + 1 < raw.size() && raw[i + 1] == '\\') {
+                                    unescaped.push_back('\\');
+                                    ++i;
+                                } else {
+                                    unescaped.push_back(raw[i]);
+                                }
+                            }
+                            std::string found = checkLib(unescaped);
+                            if (!found.empty()) {
+                                RegCloseKey(hKey);
+                                return found;
+                            }
+                        }
                     }
                 }
             }
@@ -304,9 +653,10 @@ SaveProgress readFnafSaveFile(const std::string& path) {
     SaveProgress sp;
     std::string p = path.empty() ? defaultFnafSavePath() : path;
     if (p.empty()) return sp;
-    std::ifstream in(p);
-    if (!in.is_open()) return sp;
+    std::string content;
+    if (!readFileUtf8Path(p, content)) return sp;
     sp.exists = true;
+    std::istringstream in(content);
     std::string line;
     while (std::getline(in, line)) {
         line = trim(line);

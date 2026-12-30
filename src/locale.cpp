@@ -1,4 +1,5 @@
 #include "locale.h"
+#include "prefs.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -269,13 +270,7 @@ private:
 };
 
 static std::string getExeDirUtf8() {
-    wchar_t buf[MAX_PATH] = {};
-    DWORD len = GetModuleFileNameW(nullptr, buf, MAX_PATH);
-    if (len == 0 || len >= MAX_PATH) return ".";
-    std::wstring w(buf, len);
-    size_t pos = w.find_last_of(L"\\/");
-    if (pos != std::wstring::npos) w = w.substr(0, pos);
-    return wideToUtf8(w);
+    return getExecutableDirUtf8();
 }
 
 static bool readFileBytesW(const std::wstring& path, std::string& out) {

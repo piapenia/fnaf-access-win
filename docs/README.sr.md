@@ -33,7 +33,7 @@ Ovaj repozitorijum ne sadrži originalne datoteke igre. Potrebna ti je sopstvena
 
 ## Instalacija
 
-Preuzmi `FNAF_Access_Windows_Installer.exe` sa stranice [Izdanje v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([direktno preuzimanje](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), a zatim:
+Preuzmi `FNAF_Access_Windows_Installer.exe` sa stranice [Izdanje v1.1](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.1) ([direktno preuzimanje](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)), a zatim:
 
 1. Pokreni `FNAF_Access_Windows_Installer.exe` i izaberi svoj jezik (podrazumevano je izabran engleski; 12 jezika je poređano abecednim redom).
 2. Instaler automatski pronalazi igru u istoj fascikli ili putem Steam-a. Za prenosive kopije na drugoj lokaciji izaberi `.exe` datoteku ili nalepi putanju.
@@ -52,7 +52,7 @@ Ako kasnije premestiš igru, ponovo je poveži u **Opcije → Status igre → Ru
 | Potvrda | `Enter` / `Razmak` | `A` |
 | Nazad | `Escape` | `B` |
 | Ponovi | `R` | `Y` |
-| Utišaj govor | `Control` | `X` |
+| Utišaj govor | — | `X` |
 | Pomoć i tutorijali | `F1` | `Back` |
 
 ### Tokom noći
@@ -76,13 +76,13 @@ NVDA modifikatorski tasteri (`Insert`, `Caps Lock`), `Shift` i `Control` ostaju 
 | Ponovi poslednje obaveštenje | `R` | — |
 | Brzi podsetnik kontrola | `F1` | — |
 | Pauza (uključuje Pomoć i tutorijale) | `P` (ili `Escape` u kancelariji) | `Start` |
-| Utišaj govor | `Control` | — |
 
 ## Napomene
 
 - Uključuje **vođeni tutorijal korak po korak** (bez smrti, zaustavljena baterija) i **simulator vežbe u kancelariji** sa sopstvenim stereo zvučnim signalima.
 - **Opcije** obuhvataju govorni modul (NVDA / SAPI), jačinu zvučnih signala, vibraciju, nivo detalja, titlove, jezik (12 jezika, podrazumevano engleski), prilagođavanje tastera i istoriju smrti sa savetima.
 - Prevodi zajednice nalaze se u `locales/*.json` (arapski, kineski pojednostavljeni, engleski, francuski, nemački, italijanski, poljski, portugalski Brazil, ruski, srpski, neutralni španski, vijetnamski) — pogledaj [TRANSLATING.md](../TRANSLATING.md) da dodaš ili poboljšaš jezik.
+- Jezik moda možeš promeniti u bilo kom trenutku u **Opcije → Jezik** ili direktno iz **menija pauze** tokom igre (12 jezika poređanih od A do Z). Prebacivanje na drugi program (`Alt+Tab`) tokom noći automatski pauzira igru pomoću njene izvorne pauze; vrati se u igru ili u prozor FNAF Access da otvoriš meni pauze.
 - Titlovi telefonskih poziva za noći 1–5 počinju nakon zvonjenja telefona, ostaju sinhronizovani tokom pauze i mogu se uključiti ili isključiti u **Opcije → Naracija** ili u meniju pauze.
 - Otvaranje monitora odmah čita trenutnu kameru (bez prefiksa *„Monitor otvoren“*) i prvo navodi animatronike ako su prisutni (npr. *„Freddy, Bonnie i Chica na glavnoj bini, kamera 1A“*).
 

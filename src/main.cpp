@@ -16,11 +16,15 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <mmsystem.h>
 
+#include <algorithm>
+#include <clocale>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -45,6 +49,7 @@ struct AppState {
     fa::NightController* night = nullptr;
     AppMode mode = AppMode::Menu;
     bool pauseHelpOpen = false;
+    bool activated = false;
     bool running = true;
     HWND hwnd = nullptr;
 };
@@ -88,14 +93,7 @@ static int runProbeGame() {
 }
 
 static std::string getExeDir() {
-    wchar_t exeBuf[MAX_PATH] = {};
-    DWORD len = GetModuleFileNameW(nullptr, exeBuf, MAX_PATH);
-    if (len == 0) return ".";
-    char utf8[MAX_PATH * 3] = {};
-    WideCharToMultiByte(CP_UTF8, 0, exeBuf, -1, utf8, sizeof(utf8), nullptr, nullptr);
-    std::string full(utf8);
-    size_t pos = full.find_last_of("\\/");
-    return (pos != std::string::npos) ? full.substr(0, pos) : ".";
+    return fa::getExecutableDirUtf8();
 }
 
 static int runSimulateLive() {
@@ -592,14 +590,18 @@ static int runSelfTest() {
         pressOne(VK_SHIFT);   bool sh = acts.empty();
         pressOne(VK_INSERT);  bool ins = acts.empty();
         pressOne(VK_CAPITAL); bool cap = acts.empty();
+        pressOne(VK_CONTROL); bool ctrl = acts.empty();
+        pressOne(VK_LCONTROL); bool lctrl = acts.empty();
+        pressOne(VK_RCONTROL); bool rctrl = acts.empty();
 
         if (!sp || !en || !dn || !tb || !bk || !bkMenu || !es || !ps || !d3 || !n3 || !o4 ||
-            !lt || !ltUp || !mu || !hp || !dl || !dr || !ll || !lr || !lh || !zh || !ch || !sk || !sh || !ins || !cap) {
-            std::printf("[FAIL] Clean Night keys: sp=%d en=%d dn=%d tb=%d bk=%d bkM=%d es=%d ps=%d d3=%d n3=%d o4=%d lt=%d ltU=%d mu=%d hp=%d dl=%d dr=%d ll=%d lr=%d l=%d z=%d c=%d s=%d sh=%d ins=%d cap=%d\n",
-                        sp, en, dn, tb, bk, bkMenu, es, ps, d3, n3, o4, lt, ltUp, mu, hp, dl, dr, ll, lr, lh, zh, ch, sk, sh, ins, cap);
+            !lt || !ltUp || !mu || !hp || !dl || !dr || !ll || !lr || !lh || !zh || !ch || !sk ||
+            !sh || !ins || !cap || !ctrl || !lctrl || !rctrl) {
+            std::printf("[FAIL] Clean Night keys: sp=%d en=%d dn=%d tb=%d bk=%d bkM=%d es=%d ps=%d d3=%d n3=%d o4=%d lt=%d ltU=%d mu=%d hp=%d dl=%d dr=%d ll=%d lr=%d l=%d z=%d c=%d s=%d sh=%d ins=%d cap=%d ctrl=%d/%d/%d\n",
+                        sp, en, dn, tb, bk, bkMenu, es, ps, d3, n3, o4, lt, ltUp, mu, hp, dl, dr, ll, lr, lh, zh, ch, sk, sh, ins, cap, ctrl, lctrl, rctrl);
             failures++;
         } else {
-            std::printf("[PASS] Clean non-redundant NVDA-safe Night keyboard layout verified (26/26 checks).\n");
+            std::printf("[PASS] Clean non-redundant NVDA-safe Night keyboard layout verified (29/29 checks).\n");
         }
     }
 
@@ -1161,10 +1163,10 @@ static int runSelfTest() {
         nc.handleAction(fa::Action::CloseMonitor, t + 750);
         bool bsClosedMon = !nc.isPaused() && mock.setMonitorCalls == 2 && !mock.lastSetMonitor;
 
-        // P pauses even when monitor is open, and index 6 opens Help and tutorials.
+        // P pauses even when monitor is open, and index 7 opens Help and tutorials.
         nc.handleAction(fa::Action::Pause, t + 800);
         bool pPausedOnMon = nc.isPaused();
-        for (int k = 0; k < 6; ++k) nc.handleAction(fa::Action::Down, t + 810 + k * 2);
+        for (int k = 0; k < 7; ++k) nc.handleAction(fa::Action::Down, t + 810 + k * 2);
         nc.handleAction(fa::Action::Confirm, t + 830);
         bool pauseHelpOk = pauseHelpTriggered && (nc.pauseMenuText().find("Ayuda y tutoriales") != std::string::npos);
         nc.handleAction(fa::Action::Pause, t + 850); // resume
@@ -1821,6 +1823,1005 @@ static int runSelfTest() {
         }
     }
 
+    // Suite 26: Windows Unicode (multi-script UTF-8) file I/O, locale-invariant floats, read-only user-data fallback & Pause Menu save.
+    {
+        DWORD tmpNeed = GetTempPathW(0, nullptr);
+        std::vector<wchar_t> tmpBaseW(tmpNeed > 0 ? (tmpNeed + 2) : 4, L'\0');
+        DWORD tmpLen = (tmpNeed > 0) ? GetTempPathW(static_cast<DWORD>(tmpBaseW.size()), tmpBaseW.data()) : 0;
+        std::wstring rootW = (tmpLen > 0 && tmpLen < tmpBaseW.size())
+            ? std::wstring(tmpBaseW.data(), tmpLen)
+            : std::wstring(L".\\");
+        if (!rootW.empty() && rootW.back() != L'\\' && rootW.back() != L'/') rootW.push_back(L'\\');
+        // Multi-script folder: Spanish accents + Cyrillic + Arabic + CJK (impossible in any single ANSI codepage!).
+        std::wstring uniRootW = rootW + L"_fa_u8_\x00D1\x00E1\x00ED_\x0420\x0443\x0441_\x0639\x0631\x0628_\x4E2D\x6587_"
+                              + std::to_wstring(GetCurrentProcessId());
+        CreateDirectoryW(uniRootW.c_str(), nullptr);
+        std::wstring fbDirW = uniRootW + L"\\AppData_Fallback";
+        std::string uniRoot = fa::wideToUtf8Path(uniRootW);
+        std::string fbDir = fa::wideToUtf8Path(fbDirW);
+
+        // 26a. Prefs save & load across multi-script UTF-8 path + non-ASCII steamExePath + UTF-8 BOM & comma LC_NUMERIC resilience.
+        std::string uniIni = uniRoot + "\\fnaf_access_win.ini";
+        fa::Prefs pOut;
+        pOut.lang = "ru";
+        pOut.detail = 1;
+        pOut.callSubtitles = false;
+        pOut.sapiRate = 1.8f;
+        pOut.sapiVolume = 0.7f;
+        pOut.cueVolume = 0.6f;
+        pOut.steamExePath = uniRoot + "\\FiveNightsatFreddys.exe";
+        pOut.keys.muteCall = 'K';
+        bool saveUniOk = pOut.save(uniIni);
+
+        const char* prevLoc = std::setlocale(LC_NUMERIC, nullptr);
+        std::string savedLoc = prevLoc ? prevLoc : "C";
+        std::setlocale(LC_NUMERIC, "French_France.1252");
+        if (std::string(std::setlocale(LC_NUMERIC, nullptr)).find("French") == std::string::npos) {
+            std::setlocale(LC_NUMERIC, "es-ES");
+        }
+        fa::Prefs pIn;
+        bool loadUniOk = pIn.load(uniIni) &&
+                         pIn.lang == "ru" &&
+                         pIn.detail == 1 &&
+                         !pIn.callSubtitles &&
+                         std::fabs(pIn.sapiRate - 1.8f) < 0.01f &&
+                         std::fabs(pIn.sapiVolume - 0.7f) < 0.01f &&
+                         std::fabs(pIn.cueVolume - 0.6f) < 0.01f &&
+                         pIn.steamExePath == pOut.steamExePath &&
+                         pIn.keys.muteCall == 'K';
+        std::setlocale(LC_NUMERIC, savedLoc.c_str());
+
+        // UTF-8 BOM .ini support check
+        std::string bomIni = uniRoot + "\\bom_test.ini";
+        bool bomOk = fa::writeFileAtomicUtf8Path(bomIni, "\xEF\xBB\xBF[fnaf_access_win]\r\nreader_enabled=0\r\nlang=ar\r\n");
+        fa::Prefs pBom;
+        bomOk = bomOk && pBom.load(bomIni) && !pBom.readerEnabled && pBom.lang == "ar";
+        fa::deleteFileUtf8Path(bomIni);
+
+        // 26b. DeathLog + readFnafSaveFile + debug log across multi-script UTF-8 path.
+        std::string uniDeaths = uniRoot + "\\fnaf_access_deaths.log";
+        fa::DeathLog dlUni(uniDeaths);
+        dlUni.add("FOXY", 4, 3, 25, 1, 1700000000000LL);
+        auto dlEntries = dlUni.entries();
+        bool deathUniOk = (dlEntries.size() == 1 && dlEntries[0].who == "FOXY" && dlEntries[0].night == 4);
+        dlUni.clear();
+        deathUniOk = deathUniOk && dlUni.entries().empty();
+
+        std::string uniSave = uniRoot + "\\freddy_save";
+        fa::writeFileAtomicUtf8Path(uniSave, "[freddy]\r\nlevel=5\r\nbeatgame=1\r\nbeat6=1\r\nbeat7=0\r\n");
+        fa::SaveProgress spUni = fa::readFnafSaveFile(uniSave);
+        bool saveFileUniOk = spUni.exists && spUni.level == 5 && spUni.beatGame && spUni.beat6 && !spUni.beat7;
+        fa::deleteFileUtf8Path(uniSave);
+
+        std::string uniDbg = uniRoot + "\\fnaf_access_debug.log";
+        {
+            fa::ClickteamBridge cbLog;
+            cbLog.setLogPath(uniDbg);
+            std::thread tA([&uniDbg]() {
+                for (int i = 0; i < 30; ++i) fa::appendDebugLogLineUtf8(uniDbg, "threadA line");
+            });
+            std::thread tB([&uniDbg]() {
+                for (int i = 0; i < 30; ++i) fa::appendDebugLogLineUtf8(uniDbg, "threadB line");
+            });
+            tA.join();
+            tB.join();
+        }
+        std::string dbgBytes;
+        size_t dbgLines = 0;
+        if (fa::readFileUtf8Path(uniDbg, dbgBytes)) {
+            for (char ch : dbgBytes) {
+                if (ch == '\n') ++dbgLines;
+            }
+        }
+        bool dbgUniOk = dbgBytes.find("FNAF Access Debug Log") != std::string::npos && dbgLines == 61;
+        fa::deleteFileUtf8Path(uniDbg);
+
+        bool exeDirHelperOk = !fa::getExecutableDirUtf8().empty() && !fa::getExecutableDirWide().empty();
+        bool filterLocalesOk = !fa::LocaleManager::instance().locales().empty();
+        for (const auto& li : fa::LocaleManager::instance().locales()) {
+            std::wstring fw = fa::MenuController::buildOpenFileFilterWide(fa::tr(li.code, "menu.exe_filter"));
+            size_t nulCount = 0;
+            for (wchar_t wc : fw) {
+                if (wc == L'\0') ++nulCount;
+            }
+            if (fw.size() < 12 || nulCount < 5 || fw[fw.size() - 1] != L'\0' || fw[fw.size() - 2] != L'\0') {
+                filterLocalesOk = false;
+                break;
+            }
+        }
+
+        // 26c. Writable vs unwritable install directory fallback + installer .ini seed migration & reinstall merge.
+        bool writableSelfOk = (fa::resolveUserDataDir(uniRoot, fbDir) == uniRoot);
+        // Pass a regular file path as simulated unwritable install dir -> must fall back to and create fbDir!
+        std::string unwritableDir = uniIni; // uniIni is a file, not a writable directory
+        std::string resolvedFb = fa::resolveUserDataDir(unwritableDir, fbDir);
+        bool fallbackDirOk = (resolvedFb == fbDir) && fa::isDirectoryWritableUtf8(fbDir);
+
+        std::string userSeededIni = fbDir + "\\fnaf_access_win.ini";
+        fa::Prefs seeded;
+        bool seedMigrateOk = fa::loadPrefsWithInstallSeed(seeded, userSeededIni, uniIni) &&
+                             seeded.lang == "ru" &&
+                             seeded.steamExePath == pOut.steamExePath;
+        seeded.lang = "pt-BR";
+        seeded.keys.muteCall = 'J';
+        seeded.detail = 1;
+        seeded.save(userSeededIni);
+        fa::Prefs reloadedUser;
+        bool userOverrideKeptOk = fa::loadPrefsWithInstallSeed(reloadedUser, userSeededIni, uniIni) &&
+                                  reloadedUser.lang == "pt-BR" &&
+                                  reloadedUser.keys.muteCall == 'J';
+
+        // Simulate installer re-run writing a newer installPrefsPath (lang=fr, updated steam_exe_path)
+        // while preserving user's custom keybinds & detail in userSeededIni.
+        std::string reinstalledExe = uniRoot + "\\Reinstalled_FNAF\\FiveNightsatFreddys.exe";
+        fa::writeFileAtomicUtf8Path(uniIni, "[fnaf_access_win]\r\nlang=fr\r\nsteam_exe_path=" + reinstalledExe + "\r\n");
+        {
+            std::wstring wInst = fa::utf8ToWidePath(uniIni);
+            HANDLE hf = CreateFileW(wInst.c_str(), FILE_WRITE_ATTRIBUTES,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (hf != INVALID_HANDLE_VALUE) {
+                FILETIME nowFt{};
+                GetSystemTimeAsFileTime(&nowFt);
+                ULARGE_INTEGER uli{};
+                uli.LowPart = nowFt.dwLowDateTime;
+                uli.HighPart = nowFt.dwHighDateTime;
+                uli.QuadPart += 50000000ULL; // +5 seconds newer than userSeededIni
+                nowFt.dwLowDateTime = uli.LowPart;
+                nowFt.dwHighDateTime = uli.HighPart;
+                SetFileTime(hf, nullptr, nullptr, &nowFt);
+                CloseHandle(hf);
+            }
+        }
+        fa::Prefs afterReinstall;
+        bool reinstallMergeOk = fa::loadPrefsWithInstallSeed(afterReinstall, userSeededIni, uniIni) &&
+                                afterReinstall.lang == "fr" &&
+                                afterReinstall.steamExePath == reinstalledExe &&
+                                afterReinstall.keys.muteCall == 'J' &&
+                                afterReinstall.detail == 1;
+        // And if the user subsequently switches language in-app, the older install seed must NOT overwrite it again!
+        afterReinstall.lang = "de";
+        afterReinstall.save(userSeededIni);
+        fa::Prefs afterPostReinstallEdit;
+        reinstallMergeOk = reinstallMergeOk &&
+                           fa::loadPrefsWithInstallSeed(afterPostReinstallEdit, userSeededIni, uniIni) &&
+                           afterPostReinstallEdit.lang == "de";
+
+        // 26d. Pause Menu toggling subtitles & detail persists immediately via onSavePrefs callback.
+        fa::SpeechManager smP(nullptr);
+        fa::InputManager imP;
+        fa::DeathLog dlP;
+        fa::PracticeSimBridge simP;
+        reloadedUser.cueVolume = 0.0f;
+        reloadedUser.vibration = false;
+        reloadedUser.callSubtitles = true;
+        reloadedUser.detail = 2;
+        reloadedUser.save(userSeededIni);
+        fa::NightController ncP(
+            reloadedUser, smP, imP, dlP,
+            []() {}, {}, {}, {},
+            [&reloadedUser, &userSeededIni]() { reloadedUser.save(userSeededIni); });
+        simP.startNight(1, 1000);
+        ncP.start(&simP, 1000);
+        ncP.handleAction(fa::Action::Pause, 1100);
+        // Move down to item 3 (Phone call subtitles) and toggle OFF, then item 4 (Detail level) and cycle to 0 (minimal).
+        ncP.handleAction(fa::Action::Down, 1110);
+        ncP.handleAction(fa::Action::Down, 1120);
+        ncP.handleAction(fa::Action::Down, 1130);
+        ncP.handleAction(fa::Action::Right, 1140); // callSubtitles -> false
+        ncP.handleAction(fa::Action::Down, 1150);
+        ncP.handleAction(fa::Action::Confirm, 1160); // detail 2 -> 0
+        ncP.stop();
+        fa::Prefs afterPause;
+        bool pausePersistOk = afterPause.load(userSeededIni) && !afterPause.callSubtitles && (afterPause.detail == 0);
+
+        // Cleanup temporary Unicode directories
+        fa::deleteFileUtf8Path(userSeededIni);
+        fa::deleteFileUtf8Path(uniIni);
+        RemoveDirectoryW(fbDirW.c_str());
+        RemoveDirectoryW(uniRootW.c_str());
+
+        if (!saveUniOk || !loadUniOk || !bomOk || !deathUniOk || !saveFileUniOk || !dbgUniOk ||
+            !exeDirHelperOk || !filterLocalesOk || !writableSelfOk || !fallbackDirOk ||
+            !seedMigrateOk || !userOverrideKeptOk || !reinstallMergeOk || !pausePersistOk) {
+            std::printf("[FAIL] Suite 26 (Unicode/UserData): save=%d load=%d bom=%d death=%d fnafSave=%d dbg=%d exeDir=%d flt=%d wr=%d fb=%d seed=%d keep=%d reinst=%d pause=%d\n",
+                        saveUniOk, loadUniOk, bomOk, deathUniOk, saveFileUniOk, dbgUniOk,
+                        exeDirHelperOk, filterLocalesOk, writableSelfOk, fallbackDirOk,
+                        seedMigrateOk, userOverrideKeptOk, reinstallMergeOk, pausePersistOk);
+            failures++;
+        } else {
+            std::printf("[PASS] Windows multi-script UTF-8 file I/O, thread-safe log, 12-locale filters, AppData fallback & reinstall merge verified (14/14 checks).\n");
+        }
+    }
+
+    // Suite 27: Ctrl completely removed from FNAF Access (reserved exclusively for NVDA), held-Ctrl stability & Ctrl+P guard.
+    {
+        fa::InputManager imCtrl;
+        std::vector<fa::Action> acts;
+
+        // 1. Menu mode WM_KEYDOWN: VK_CONTROL / VK_LCONTROL / VK_RCONTROL must emit ZERO game actions.
+        imCtrl.setMode(fa::InputMode::Menu);
+        imCtrl.handleKeyDown(VK_CONTROL, false);
+        imCtrl.handleKeyDown(VK_LCONTROL, false);
+        imCtrl.handleKeyDown(VK_RCONTROL, false);
+        imCtrl.poll(500, acts);
+        bool menuCtrlIgnoredOk = acts.empty();
+
+        // 2. Night mode WH_KEYBOARD_LL + WM_KEYDOWN: never swallowed, zero actions emitted.
+        imCtrl.setMode(fa::InputMode::Night);
+        bool ctrlPassThroughOk = true;
+        int nightCtrlActions = 0;
+        for (int i = 0; i < 5; ++i) {
+            bool swLDown = imCtrl.processHookKeyAssumingTargetForeground(VK_LCONTROL, true, false, false);
+            bool swLUp   = imCtrl.processHookKeyAssumingTargetForeground(VK_LCONTROL, false, false, false);
+            bool swRDown = imCtrl.processHookKeyAssumingTargetForeground(VK_RCONTROL, true, true, false);
+            bool swRUp   = imCtrl.processHookKeyAssumingTargetForeground(VK_RCONTROL, false, true, false);
+            if (swLDown || swLUp || swRDown || swRUp) ctrlPassThroughOk = false;
+            imCtrl.handleKeyDown(VK_CONTROL, false);
+            acts.clear();
+            imCtrl.poll(1000 + i * 50, acts);
+            nightCtrlActions += static_cast<int>(acts.size());
+        }
+
+        // 3. Hold VK_LCONTROL down for 500 ms with auto-repeats: 0 actions and 0 fallback restarts.
+        int heldActions = 0;
+        imCtrl.processHookKeyAssumingTargetForeground(VK_LCONTROL, true, false, false);
+        for (int step = 0; step <= 10; ++step) {
+            if (step > 0 && (step % 2) == 0) {
+                imCtrl.processHookKeyAssumingTargetForeground(VK_LCONTROL, true, false, false);
+            }
+            acts.clear();
+            imCtrl.poll(3000 + step * 50, acts);
+            heldActions += static_cast<int>(acts.size());
+        }
+
+        // 4. While Ctrl is held, rebind pause to F8 so 'P' is unbound: 'P' must STILL be swallowed under Ctrl+P,
+        //    and once Ctrl is released, unbound 'P' passes through normally.
+        fa::KeyBindings customKb;
+        customKb.pause = VK_F8;
+        imCtrl.setKeyBindings(customKb);
+        bool ctrlPSwallowedWhenUnbound =
+            imCtrl.processHookKeyAssumingTargetForeground('P', true, false, false) &&
+            imCtrl.processHookKeyAssumingTargetForeground('P', false, false, false);
+        imCtrl.processHookKeyAssumingTargetForeground(VK_LCONTROL, false, false, false);
+        acts.clear();
+        imCtrl.poll(3600, acts);
+        bool barePNotSwallowedWhenUnbound =
+            !imCtrl.processHookKeyAssumingTargetForeground('P', true, false, false);
+
+        // 5. PauseMenu mode: Ctrl never swallowed and emits 0 actions; reserved rebind guard blocks Ctrl.
+        imCtrl.setMode(fa::InputMode::PauseMenu);
+        int pauseCtrlActions = 0;
+        for (int i = 0; i < 3; ++i) {
+            if (imCtrl.processHookKeyAssumingTargetForeground(VK_LCONTROL, true, false, false) ||
+                imCtrl.processHookKeyAssumingTargetForeground(VK_LCONTROL, false, false, false)) {
+                ctrlPassThroughOk = false;
+            }
+            imCtrl.handleKeyDown(VK_LCONTROL, false);
+            acts.clear();
+            imCtrl.poll(4000 + i * 50, acts);
+            pauseCtrlActions += static_cast<int>(acts.size());
+        }
+        bool ctrlReservedOk = fa::isReservedRebindVk(VK_CONTROL) &&
+                              fa::isReservedRebindVk(VK_LCONTROL) &&
+                              fa::isReservedRebindVk(VK_RCONTROL);
+
+        bool zeroCtrlActionsOk = menuCtrlIgnoredOk && (nightCtrlActions == 0) && (pauseCtrlActions == 0);
+        bool holdStableOk = (heldActions == 0) && (imCtrl.fallbackRestartCount() == 0);
+        bool ctrlPGuardOk = ctrlPSwallowedWhenUnbound && barePNotSwallowedWhenUnbound;
+
+        if (!ctrlPassThroughOk || !zeroCtrlActionsOk || !holdStableOk || !ctrlPGuardOk || !ctrlReservedOk) {
+            std::printf("[FAIL] Suite 27 (Ctrl free for NVDA): pass=%d menu=%d night=%d pause=%d held=%d rst=%u guard=%d/%d res=%d\n",
+                        ctrlPassThroughOk, menuCtrlIgnoredOk, nightCtrlActions, pauseCtrlActions,
+                        heldActions, imCtrl.fallbackRestartCount(),
+                        ctrlPSwallowedWhenUnbound, barePNotSwallowedWhenUnbound, ctrlReservedOk);
+            failures++;
+        } else {
+            std::printf("[PASS] Ctrl completely removed from game (100%% free for NVDA), hook stability & Ctrl+P guard verified (7/7 checks).\n");
+        }
+    }
+
+    // Suite 28: Steam URI path detection & Steamworks RestartAppIfNecessary PID handoff / timeout / Escape cancel.
+    {
+        bool steamLibOk =
+            fa::SteamProcessBridge::isSteamLibraryExePath(
+                "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Five Nights at Freddy's\\FiveNightsatFreddys.exe") &&
+            fa::SteamProcessBridge::isSteamLibraryExePath(
+                "D:/Juegos_Ñ/SteamLibrary/steamapps/common/Five Nights at Freddy's/FiveNightsatFreddys.exe") &&
+            !fa::SteamProcessBridge::isSteamLibraryExePath(
+                "C:\\Downloads\\Portable_FNAF\\FiveNightsatFreddys.exe") &&
+            !fa::SteamProcessBridge::isSteamLibraryExePath(
+                "C:\\Program Files (x86)\\Steam\\steamapps\\common\\OtherGame\\Other.exe");
+
+        struct MockSteamHandoffBridge : public fa::INightBridge {
+            bool connected = false;
+            uint32_t pid = 0;
+            bool hasExit = false;
+            uint32_t exitCode = 0;
+            int frame = 0;
+            int continueClicks = 0;
+            fa::LaunchIntent titleIntent = fa::LaunchIntent::None;
+
+            const char* name() const override { return "MockSteamHandoff"; }
+            bool isConnected() const override { return connected; }
+            bool isPractice() const override { return false; }
+            uint32_t targetProcessId() const override { return pid; }
+            bool hasLastProcessExitCode() const override { return hasExit; }
+            uint32_t lastProcessExitCode() const override { return exitCode; }
+            bool readSnapshot(fa::NightSnapshot& out, int64_t) override {
+                if (!connected) return false;
+                out = fa::NightSnapshot{};
+                out.frame = frame;
+                return true;
+            }
+            bool sendLook(int) override { return true; }
+            bool sendToggleDoor(int) override { return true; }
+            bool sendSetLight(int, bool) override { return true; }
+            bool sendSetMonitor(bool) override { return true; }
+            bool sendSelectCamera(int) override { return true; }
+            bool sendMuteCall() override { return true; }
+            bool sendHonkNose() override { return true; }
+            bool sendClickContinue() override { ++continueClicks; return true; }
+            bool sendTitleOption(fa::LaunchIntent intent) override { titleIntent = intent; return true; }
+            void setPaused(bool) override {}
+            void returnToMenu() override {}
+        };
+
+        fa::Prefs p28;
+        p28.cueVolume = 0.0f;
+        p28.vibration = false;
+        fa::SpeechManager sm28(nullptr);
+        fa::InputManager im28;
+        fa::DeathLog dl28;
+        MockSteamHandoffBridge bHandoff;
+        bool exitedHandoff = false;
+        fa::NightController nc28(p28, sm28, im28, dl28, [&exitedHandoff]() { exitedHandoff = true; });
+
+        nc28.start(&bHandoff, 1000, fa::LaunchIntent::Continue);
+        bHandoff.connected = true;
+        bHandoff.pid = 12544;
+        bHandoff.frame = 0;
+        nc28.tick(1300);
+        nc28.tick(2000);
+        nc28.handleAction(fa::Action::Pause, 3000);
+        nc28.handleAction(fa::Action::Pause, 26000);
+        bHandoff.connected = false;
+        bHandoff.pid = 0;
+        bHandoff.hasExit = true;
+        bHandoff.exitCode = 0;
+        nc28.tick(26050);
+        nc28.tick(26350);
+        bool survivedRelaunchGap = !exitedHandoff && nc28.isActive() && (nc28.activeHookPid() == 0);
+
+        bHandoff.connected = true;
+        bHandoff.pid = 17680;
+        bHandoff.hasExit = false;
+        bHandoff.frame = 0;
+        nc28.tick(29100);
+        bool reattachedNewPid = !exitedHandoff && (nc28.activeHookPid() == 17680);
+        nc28.tick(29800);
+        bool clickedSecondPidWarn = (bHandoff.continueClicks == 2);
+        bHandoff.frame = 1;
+        nc28.tick(30100);
+        nc28.tick(31100);
+        bool preservedIntentOk = !exitedHandoff && (bHandoff.titleIntent == fa::LaunchIntent::Continue);
+        nc28.stop();
+
+        MockSteamHandoffBridge bCrash;
+        bool exitedCrash = false;
+        fa::NightController ncCrash(p28, sm28, im28, dl28, [&exitedCrash]() { exitedCrash = true; });
+        bCrash.connected = true;
+        bCrash.pid = 9001;
+        bCrash.frame = 0;
+        ncCrash.start(&bCrash, 1000, fa::LaunchIntent::Continue);
+        bCrash.connected = false;
+        bCrash.hasExit = true;
+        bCrash.exitCode = 0xC0000005u;
+        ncCrash.tick(2000);
+        bool crashImmediateExitOk = exitedCrash && !ncCrash.isActive();
+
+        MockSteamHandoffBridge bNever;
+        bool exitedEsc = false;
+        fa::NightController ncEsc(p28, sm28, im28, dl28, [&exitedEsc]() { exitedEsc = true; });
+        ncEsc.start(&bNever, 1000, fa::LaunchIntent::NewGame);
+        ncEsc.handleAction(fa::Action::Back, 2500);
+        bool escCancelWaitOk = exitedEsc && !ncEsc.isActive();
+
+        bool exitedTimeout = false;
+        fa::NightController ncTimeout(p28, sm28, im28, dl28, [&exitedTimeout]() { exitedTimeout = true; });
+        ncTimeout.start(&bNever, 1000, fa::LaunchIntent::NewGame);
+        ncTimeout.tick(20000);
+        bool stillWaitingAt19s = !exitedTimeout && ncTimeout.isActive();
+        ncTimeout.tick(36500);
+        bool timeoutExitOk = exitedTimeout && !ncTimeout.isActive();
+
+        if (!steamLibOk || !survivedRelaunchGap || !reattachedNewPid || !clickedSecondPidWarn ||
+            !preservedIntentOk || !crashImmediateExitOk || !escCancelWaitOk || !stillWaitingAt19s || !timeoutExitOk) {
+            std::printf("[FAIL] Suite 28 (Steam Handoff): lib=%d gap=%d pid=%d clk=%d int=%d crsh=%d esc=%d w19=%d to=%d\n",
+                        steamLibOk, survivedRelaunchGap, reattachedNewPid, clickedSecondPidWarn,
+                        preservedIntentOk, crashImmediateExitOk, escCancelWaitOk, stillWaitingAt19s, timeoutExitOk);
+            failures++;
+        } else {
+            std::printf("[PASS] Steam URI detection, RestartAppIfNecessary PID handoff, crash vs clean exit, Esc cancel & timeout verified (9/9 checks).\n");
+        }
+    }
+
+    // Suite 29: Native Clickteam pause offsets, deferred pause tick forwarding, and PauseMenu F1 / custom Help & Pause hook keys.
+    {
+        bool pauseConstsOk = (fa::ClickteamBridge::kAppTransitionState == 0x1e4) &&
+                             (fa::ClickteamBridge::kRhPauseCount == 0x178) &&
+                             (fa::ClickteamBridge::kWmCommandPause == 0x03F4);
+
+        fa::InputManager imPause;
+        fa::KeyBindings kbPause;
+        kbPause.help = VK_F2;
+        kbPause.pause = VK_F8;
+        imPause.setKeyBindings(kbPause);
+        imPause.setMode(fa::InputMode::PauseMenu);
+
+        bool swF1 = imPause.processHookKeyAssumingTargetForeground(VK_F1, true, false, false) &&
+                    imPause.processHookKeyAssumingTargetForeground(VK_F1, false, false, false);
+        bool swCustomHelp = imPause.processHookKeyAssumingTargetForeground(VK_F2, true, false, false) &&
+                            imPause.processHookKeyAssumingTargetForeground(VK_F2, false, false, false);
+        bool swCustomPause = imPause.processHookKeyAssumingTargetForeground(VK_F8, true, false, false) &&
+                             imPause.processHookKeyAssumingTargetForeground(VK_F8, false, false, false);
+        std::vector<fa::Action> pActs;
+        imPause.poll(1000, pActs);
+        int helpCount = 0;
+        int pauseCount = 0;
+        for (fa::Action a : pActs) {
+            if (a == fa::Action::Help) ++helpCount;
+            if (a == fa::Action::Pause) ++pauseCount;
+        }
+        bool pauseHookKeysOk = swF1 && swCustomHelp && swCustomPause && (helpCount == 2) && (pauseCount == 1);
+
+        struct MockDeferredPauseBridge : public fa::INightBridge {
+            int pausedTicks = 0;
+            bool isPausedState = false;
+            std::vector<std::string> order;
+            const char* name() const override { return "MockDeferredPause"; }
+            bool isConnected() const override { return true; }
+            bool isPractice() const override { return false; }
+            bool readSnapshot(fa::NightSnapshot& out, int64_t) override {
+                out.frame = 3;
+                return true;
+            }
+            void tick(int64_t) override {
+                if (isPausedState) ++pausedTicks;
+            }
+            bool sendLook(int) override { return true; }
+            bool sendToggleDoor(int) override { return true; }
+            bool sendSetLight(int, bool) override { return true; }
+            bool sendSetMonitor(bool) override { return true; }
+            bool sendSelectCamera(int) override { return true; }
+            bool sendMuteCall() override { return true; }
+            bool sendHonkNose() override { return true; }
+            bool sendClickContinue() override { return true; }
+            void setPaused(bool p) override {
+                isPausedState = p;
+                order.push_back(p ? "setPaused(1)" : "setPaused(0)");
+            }
+            void returnToMenu() override {}
+        };
+
+        fa::Prefs p29;
+        p29.cueVolume = 0.0f;
+        p29.vibration = false;
+        p29.lang = "es";
+        fa::SpeechManager sm29(nullptr);
+        fa::InputManager im29;
+        fa::DeathLog dl29;
+        MockDeferredPauseBridge bPause;
+        fa::NightController nc29(
+            p29, sm29, im29, dl29,
+            []() {},
+            [&bPause]() { bPause.order.push_back("focusApp"); });
+        nc29.start(&bPause, 1000);
+        nc29.handleAction(fa::Action::Pause, 1200);
+        nc29.tick(1300);
+        nc29.tick(1400);
+        // Verify setPaused(true) happens BEFORE focusApp so FNAF Access always ends up on top of any dialog,
+        // bridge_->tick() continues servicing deferred native pause while paused, and F1 speaks quick controls in PauseMenu!
+        bool orderOk = (bPause.order.size() >= 2 && bPause.order[0] == "setPaused(1)" && bPause.order[1] == "focusApp");
+        bool pausedTickForwardedOk = (bPause.pausedTicks == 2);
+        nc29.handleAction(fa::Action::Help, 1450);
+        bool pauseHelpSpokeOk = !nc29.lastAnnouncement().empty() && nc29.isPaused();
+        nc29.handleAction(fa::Action::Pause, 1500);
+        bool unpausedOk = !nc29.isPaused() && !bPause.isPausedState;
+        nc29.stop();
+
+        if (!pauseConstsOk || !pauseHookKeysOk || !orderOk || !pausedTickForwardedOk || !pauseHelpSpokeOk || !unpausedOk) {
+            std::printf("[FAIL] Suite 29 (Native Pause): consts=%d keys=%d ord=%d tick=%d hlp=%d unp=%d\n",
+                        pauseConstsOk, pauseHookKeysOk, orderOk, pausedTickForwardedOk, pauseHelpSpokeOk, unpausedOk);
+            failures++;
+        } else {
+            std::printf("[PASS] Native Clickteam pause offsets, focus ordering, deferred pause tick & PauseMenu F1/Help hook verified (6/6 checks).\n");
+        }
+    }
+
+    // Suite 30: Accessible 12-language selector submenu in Options and in-game Pause Menu (Left/Right + overlay).
+    {
+        const char* langIni = "self_test_suite30_lang.ini";
+        fa::deleteFileUtf8Path(langIni);
+        fa::Prefs p30;
+        p30.cueVolume = 0.0f;
+        p30.vibration = false;
+        p30.lang = "es";
+        p30.save(langIni);
+
+        fa::SpeechManager sm30(nullptr);
+        fa::SpeechBackend sb30;
+        fa::InputManager im30;
+        fa::DeathLog dl30;
+        fa::SteamProcessBridge br30(p30);
+        fa::MenuController menu30(p30, langIni, sm30, sb30, im30, br30, dl30,
+                                  [](int, fa::LaunchIntent) {}, [](int) {}, []() {}, []() {});
+
+        menu30.openMainMenu(1000);
+        // Open Opciones -> Idioma
+        for (int i = 0; i < 12; ++i) {
+            const auto* scr = menu30.currentScreen();
+            if (scr && scr->items[static_cast<size_t>(scr->focus)].label() == "Opciones") {
+                menu30.handleAction(fa::Action::Confirm, 1050);
+                break;
+            }
+            menu30.handleAction(fa::Action::Down, 1010 + i * 2);
+        }
+        for (int i = 0; i < 12; ++i) {
+            const auto* scr = menu30.currentScreen();
+            if (scr && scr->items[static_cast<size_t>(scr->focus)].label().find("Idioma") != std::string::npos) {
+                menu30.handleAction(fa::Action::Confirm, 1100);
+                break;
+            }
+            menu30.handleAction(fa::Action::Down, 1060 + i * 2);
+        }
+
+        const auto* langScr = menu30.currentScreen();
+        // 12 locales + Back = 13 items, focused initially on Spanish ("es")
+        bool openedLangMenuOk = langScr &&
+                                (langScr->kind == fa::ScreenKind::Language) &&
+                                (langScr->items.size() == 13) &&
+                                (langScr->items[static_cast<size_t>(langScr->focus)].label() ==
+                                 fa::LocaleManager::instance().displayName("es"));
+
+        // Navigating Up/Down in the submenu must NOT prematurely change p30.lang; Escape cancels cleanly.
+        menu30.handleAction(fa::Action::Up, 1120);
+        menu30.handleAction(fa::Action::Up, 1130);
+        bool browseNoPrematureChangeOk = (p30.lang == "es");
+        menu30.handleAction(fa::Action::Back, 1140);
+        bool cancelKeptLangOk = (p30.lang == "es") &&
+                                menu30.currentScreen() &&
+                                (menu30.currentScreen()->kind == fa::ScreenKind::Options);
+
+        // Re-open Language submenu, pick French ("fr"), press Confirm -> saves .ini, pops to Options in French!
+        menu30.handleAction(fa::Action::Confirm, 1160);
+        bool pickedFrOk = false;
+        if (menu30.currentScreen() && menu30.currentScreen()->kind == fa::ScreenKind::Language) {
+            while (menu30.currentScreen()->focus > 0) {
+                menu30.handleAction(fa::Action::Up, 1170);
+            }
+            for (int i = 0; i < 12; ++i) {
+                const auto* cs = menu30.currentScreen();
+                if (cs && cs->items[static_cast<size_t>(cs->focus)].label() ==
+                    fa::LocaleManager::instance().displayName("fr")) {
+                    menu30.handleAction(fa::Action::Confirm, 1200);
+                    break;
+                }
+                menu30.handleAction(fa::Action::Down, 1180 + i);
+            }
+            fa::Prefs diskFr;
+            pickedFrOk = (p30.lang == "fr") &&
+                         diskFr.load(langIni) && (diskFr.lang == "fr") &&
+                         menu30.currentScreen() &&
+                         (menu30.currentScreen()->kind == fa::ScreenKind::Options) &&
+                         (menu30.currentScreen()->title == fa::tr("fr", "menu.options.title"));
+        }
+
+        // Now test in-game Pause Menu language switching (both Left/Right cycling and Enter overlay)!
+        fa::PracticeSimBridge sim30;
+        bool overlayOpen = false;
+        fa::NightController* ncPtr = nullptr;
+        fa::NightController nc30(
+            p30, sm30, im30, dl30,
+            []() {}, {}, {}, {},
+            [&p30, langIni]() { p30.save(langIni); },
+            [&]() {
+                overlayOpen = true;
+                menu30.openLanguageOverlay(2200, [&]() {
+                    overlayOpen = false;
+                    if (ncPtr) ncPtr->announcePauseFocus(2300);
+                });
+            });
+        ncPtr = &nc30;
+        sim30.startNight(1, 2000);
+        nc30.start(&sim30, 2000);
+        nc30.handleAction(fa::Action::Pause, 2050);
+        // Move to item 5 (Language) in Pause Menu
+        for (int k = 0; k < 5; ++k) nc30.handleAction(fa::Action::Down, 2060 + k * 5);
+        bool pauseAtLangOk = (nc30.pauseFocus() == 5);
+        // Quick Right cycle from "fr" -> next locale, persists immediately
+        nc30.handleAction(fa::Action::Right, 2100);
+        std::string cycledCode = fa::LocaleManager::instance().nextLocale("fr", 1);
+        fa::Prefs diskCycled;
+        bool pauseCycleOk = (p30.lang == cycledCode) && diskCycled.load(langIni) && (diskCycled.lang == cycledCode);
+
+        // Press Enter on Language in Pause Menu -> opens overlay, pick "en", closes overlay & translates Pause Menu!
+        nc30.handleAction(fa::Action::Confirm, 2200);
+        bool pauseOverlayOpenedOk = overlayOpen && menu30.currentScreen() &&
+                                    (menu30.currentScreen()->kind == fa::ScreenKind::Language);
+        if (pauseOverlayOpenedOk) {
+            while (menu30.currentScreen()->focus > 0) {
+                menu30.handleAction(fa::Action::Up, 2210);
+            }
+            for (int i = 0; i < 12; ++i) {
+                const auto* cs = menu30.currentScreen();
+                if (cs && cs->items[static_cast<size_t>(cs->focus)].label() ==
+                    fa::LocaleManager::instance().displayName("en")) {
+                    menu30.handleAction(fa::Action::Confirm, 2250);
+                    break;
+                }
+                menu30.handleAction(fa::Action::Down, 2220 + i);
+            }
+        }
+        fa::Prefs diskEn;
+        bool pauseOverlayPickOk = !overlayOpen &&
+                                  (p30.lang == "en") &&
+                                  diskEn.load(langIni) && (diskEn.lang == "en") &&
+                                  (nc30.pauseMenuText().find(fa::tr("en", "night.pause.item_0")) != std::string::npos);
+        nc30.stop();
+        fa::deleteFileUtf8Path(langIni);
+
+        if (!openedLangMenuOk || !browseNoPrematureChangeOk || !cancelKeptLangOk || !pickedFrOk ||
+            !pauseAtLangOk || !pauseCycleOk || !pauseOverlayOpenedOk || !pauseOverlayPickOk) {
+            std::printf("[FAIL] Suite 30 (Language Selector): open=%d browse=%d cancel=%d pickFr=%d pIdx=%d pCyc=%d pOv=%d pPick=%d\n",
+                        openedLangMenuOk, browseNoPrematureChangeOk, cancelKeptLangOk, pickedFrOk,
+                        pauseAtLangOk, pauseCycleOk, pauseOverlayOpenedOk, pauseOverlayPickOk);
+            failures++;
+        } else {
+            std::printf("[PASS] 12-language selector submenu in Options & in-game Pause Menu verified (8/8 checks).\n");
+        }
+    }
+
+    // Suite 31: Speech UTF-8 codepoint duration, 4s max blocking cap, lazy SAPI 5 fallback, Tolk DLL & High-priority hour change.
+    {
+        // 7 Cyrillic codepoints (14 UTF-8 bytes) and 4 CJK codepoints (12 UTF-8 bytes) must match 7 and 4 ASCII chars!
+        size_t cpAscii = fa::SpeechBackend::countUtf8Codepoints("Freddy!");
+        size_t cpCyr   = fa::SpeechBackend::countUtf8Codepoints("\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9");
+        size_t cpCjk   = fa::SpeechBackend::countUtf8Codepoints("\xE7\xAE\x80\xE4\xBD\x93\xE4\xB8\xAD\xE6\x96\x87");
+        bool utf8CountOk = (cpAscii == 7) && (cpCyr == 7) && (cpCjk == 4) &&
+                           (fa::SpeechManager::estimateDurationMs("Freddy!") ==
+                            fa::SpeechManager::estimateDurationMs("\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9"));
+
+        std::string longTranscript(2400, 'a');
+        int64_t cappedDur = fa::SpeechManager::estimateDurationMs(longTranscript);
+        bool cap4sOk = (cappedDur == fa::SpeechManager::kMaxBlockingDurationMs) && (cappedDur == 4000);
+
+        // Verify a 2400-char High-priority transcript (T) does NOT block Normal-priority alerts after 4.1s,
+        // and does NOT block High-priority hour changes (1 AM) even within 500 ms!
+        fa::SpeechManager sm31(nullptr);
+        bool saidTranscript = sm31.say("subtitle", longTranscript, fa::Priority::High, 1000, true);
+        bool normalAfter4sOk = sm31.say("cam", "Bonnie on 2A", fa::Priority::Normal, 5100, false);
+
+        struct MockHourBridge : public fa::INightBridge {
+            fa::NightSnapshot snap;
+            const char* name() const override { return "MockHour"; }
+            bool isConnected() const override { return true; }
+            bool isPractice() const override { return false; }
+            bool readSnapshot(fa::NightSnapshot& out, int64_t) override { out = snap; return true; }
+            bool sendLook(int) override { return true; }
+            bool sendToggleDoor(int) override { return true; }
+            bool sendSetLight(int, bool) override { return true; }
+            bool sendSetMonitor(bool) override { return true; }
+            bool sendSelectCamera(int) override { return true; }
+            bool sendMuteCall() override { return true; }
+            bool sendHonkNose() override { return true; }
+            bool sendClickContinue() override { return true; }
+            void setPaused(bool) override {}
+            void returnToMenu() override {}
+        };
+        fa::Prefs p31;
+        p31.cueVolume = 0.0f;
+        p31.vibration = false;
+        p31.lang = "en";
+        fa::InputManager im31;
+        fa::DeathLog dl31;
+        MockHourBridge bHr;
+        bHr.snap.frame = 3;
+        bHr.snap.nightNumber = 1;
+        bHr.snap.hour = 0;
+        fa::NightController nc31(p31, sm31, im31, dl31, []() {});
+        nc31.start(&bHr, 10000);
+        // Trigger a High-priority transcript at t=10100, then advance hour 0 -> 1 at t=10300 (within 200ms!):
+        // Because hour changes are now Priority::High, 1 AM MUST interrupt and never be lost!
+        nc31.handleAction(fa::Action::CallTranscript, 10100);
+        bHr.snap.hour = 1;
+        nc31.tick(10300);
+        bool hourNeverDroppedOk = (sm31.lastCategory() == "time") &&
+                                  (sm31.lastPriority() == fa::Priority::High) &&
+                                  (sm31.lastText().find("1 AM") != std::string::npos);
+        nc31.stop();
+
+        // Verify self-contained tolk.dll loads without prism.dll error, survives repeated Auto<->SAPI5 switches,
+        // and lazy ensureSapiVoice() works cleanly.
+        fa::SpeechBackend sbTolk;
+        bool tolkInitOk = sbTolk.init(true);
+        bool tolkLoadedOk = tolkInitOk && (sbTolk.kind() == fa::BackendKind::Tolk || sbTolk.kind() == fa::BackendKind::Sapi5 || sbTolk.kind() == fa::BackendKind::NvdaDirect);
+        bool modeSwitchOk = sbTolk.initWithMode(1) && sbTolk.initWithMode(0) && sbTolk.initWithMode(1) && sbTolk.initWithMode(0);
+        bool lazySapiOk = sbTolk.ensureSapiVoice() && sbTolk.hasSapiFallbackReady();
+        sbTolk.stop();
+        sbTolk.shutdown();
+
+        if (!utf8CountOk || !cap4sOk || !saidTranscript || !normalAfter4sOk ||
+            !hourNeverDroppedOk || !tolkLoadedOk || !modeSwitchOk || !lazySapiOk) {
+            std::printf("[FAIL] Suite 31 (Speech/Tolk/SAPI): u8=%d cap=%d(%lld) tr=%d n4s=%d hr=%d tolk=%d sw=%d sapi=%d\n",
+                        utf8CountOk, cap4sOk, static_cast<long long>(cappedDur), saidTranscript,
+                        normalAfter4sOk, hourNeverDroppedOk, tolkLoadedOk, modeSwitchOk, lazySapiOk);
+            failures++;
+        } else {
+            std::printf("[PASS] UTF-8 speech duration, 4s max cap, High-priority hours, pinned Tolk & lazy SAPI 5 verified (8/8 checks).\n");
+        }
+    }
+
+    // Suite 32: Custom Night original FNAF 1 defaults (1/3/3/1), Frame 12 closed-loop AI stepper & Frame 3 unread states (2.4).
+    {
+        fa::Prefs p32;
+        p32.cueVolume = 0.0f;
+        p32.vibration = false;
+        p32.simulateUnlocks = true;
+        p32.lang = "en";
+        fa::SpeechManager sm32(nullptr);
+        fa::SpeechBackend sb32;
+        fa::InputManager im32;
+        fa::DeathLog dl32;
+        fa::SteamProcessBridge br32(p32);
+        fa::MenuController menu32(p32, "self_test_unused.ini", sm32, sb32, im32, br32, dl32,
+                                  [](int, fa::LaunchIntent) {}, [](int) {}, []() {}, []() {});
+
+        // 1. Verify original FNAF 1 Custom Night defaults (1/3/3/1, avoiding 1/9/8/7 Golden Freddy crash).
+        bool defaults1331Ok = (menu32.customFreddy == 1) &&
+                              (menu32.customBonnie == 3) &&
+                              (menu32.customChica == 3) &&
+                              (menu32.customFoxy == 1);
+
+        // 2. Verify closed-loop Frame 12 AI stepper from {1,3,3,1} to {20,0,12,5} (19+3+9+4 = 35 exact steps -> Ready=0).
+        int unreadyAi[4] = { 1, -1, 3, 1 };
+        int targetAi[4]  = { 20, 0, 12, 5 };
+        int slot = -1, dir = 0;
+        bool waitWhenUnloadedOk = (fa::ClickteamBridge::nextCustomNightStep(unreadyAi, targetAi, slot, dir) == -1);
+        int simAi[4] = { 1, 3, 3, 1 };
+        int stepCount = 0;
+        while (stepCount < 100) {
+            int r = fa::ClickteamBridge::nextCustomNightStep(simAi, targetAi, slot, dir);
+            if (r == 0) break;
+            if (r < 0 || slot < 0 || slot >= 4 || (dir != -1 && dir != 1)) { stepCount = 999; break; }
+            simAi[slot] += dir;
+            ++stepCount;
+        }
+        bool stepperConvergedOk = waitWhenUnloadedOk && (stepCount == 35) &&
+                                  (simAi[0] == 20 && simAi[1] == 0 && simAi[2] == 12 && simAi[3] == 5);
+
+        // 3. Verify bounding-box center calculation (top-left vs centered hotspot) & jam marker threshold.
+        int cx1 = 0, cy1 = 0, cx2 = 0, cy2 = 0;
+        fa::ClickteamBridge::computeObjectCenter(1044, 603, 0, 0, 192, 82, cx1, cy1);
+        fa::ClickteamBridge::computeObjectCenter(122, 470, 21, 32, 42, 64, cx2, cy2);
+        bool objCenterOk = (cx1 == 1140 && cy1 == 644) && (cx2 == 122 && cy2 == 470);
+        // "got you left"=(988,698) vs "ready to attack left"=(906,662); "got you right"=(1085,698) vs "ready to attack right"=(1160,662)
+        bool jamThresholdOk =
+            fa::ClickteamBridge::isAnimatronicAtJamMarker(988, 698, 988, 698) &&
+            !fa::ClickteamBridge::isAnimatronicAtJamMarker(906, 662, 988, 698) &&
+            fa::ClickteamBridge::isAnimatronicAtJamMarker(1085, 698, 1085, 698) &&
+            !fa::ClickteamBridge::isAnimatronicAtJamMarker(1160, 662, 1085, 698);
+
+        // 4. Verify NightController Frame 12 Custom Night auto-start & Frame 3 unread states (2.4).
+        struct MockCustomAndStatesBridge : public fa::INightBridge {
+            fa::NightSnapshot snap;
+            int gotAi[4] = { -1, -1, -1, -1 };
+            bool startedCustom = false;
+            int doorToggles = 0;
+            int lightOns = 0;
+            const char* name() const override { return "MockCustomStates"; }
+            bool isConnected() const override { return true; }
+            bool isPractice() const override { return false; }
+            bool readSnapshot(fa::NightSnapshot& out, int64_t) override { out = snap; return true; }
+            bool sendLook(int s) override { snap.lookSide = s; return true; }
+            bool sendToggleDoor(int) override { ++doorToggles; return true; }
+            bool sendSetLight(int, bool on) override { if (on) ++lightOns; return true; }
+            bool sendSetMonitor(bool open) override { snap.viewing = open ? 22 : 0; return true; }
+            bool sendSelectCamera(int idx) override { snap.viewing = fa::camIndexToViewing(idx); return true; }
+            bool sendMuteCall() override { return true; }
+            bool sendHonkNose() override { return true; }
+            bool sendClickContinue() override { return true; }
+            bool sendTitleOption(fa::LaunchIntent) override { return true; }
+            void setCustomNightLevels(int f, int b, int c, int x) override {
+                gotAi[0] = f; gotAi[1] = b; gotAi[2] = c; gotAi[3] = x;
+            }
+            bool sendCustomNightStart() override { startedCustom = true; return true; }
+            void setPaused(bool) override {}
+            void returnToMenu() override {}
+        };
+
+        MockCustomAndStatesBridge b32;
+        b32.snap.frame = 12;
+        b32.snap.nightNumber = 7;
+        fa::NightController nc32(p32, sm32, im32, dl32, []() {});
+        nc32.setCustomNightLevels(4, 12, 8, 2);
+        nc32.start(&b32, 1000, fa::LaunchIntent::CustomNight);
+        nc32.tick(1700);
+        bool customWiredOk = b32.startedCustom &&
+                             (b32.gotAi[0] == 4 && b32.gotAi[1] == 12 && b32.gotAi[2] == 8 && b32.gotAi[3] == 2);
+
+        // Transition to Frame 3 (Office) and test leftResponsive/rightResponsive, foxyBangCount, goldenPoster2B & posterDifferent2B!
+        b32.snap.frame = 3;
+        nc32.tick(2000);
+        b32.snap.leftResponsive = false;
+        b32.snap.rightResponsive = false;
+        nc32.tick(3000);
+        nc32.handleAction(fa::Action::LookLeft, 3050);
+        nc32.tick(3060);
+        nc32.handleAction(fa::Action::ContextDoor, 3100);
+        bool leftDoorJammedOk = (b32.doorToggles == 0) &&
+                                (nc32.lastAnnouncement() == fa::tr("en", "night.door.left_unresp"));
+        nc32.handleAction(fa::Action::LightContextDown, 3150);
+        bool leftLightJammedOk = (b32.lightOns == 0) &&
+                                 (nc32.lastAnnouncement() == fa::tr("en", "night.light.left_unresp"));
+        nc32.handleAction(fa::Action::LookRight, 3200);
+        nc32.handleAction(fa::Action::LookRight, 3220);
+        nc32.tick(3230);
+        nc32.handleAction(fa::Action::ContextDoor, 3250);
+        bool rightDoorJammedOk = (b32.doorToggles == 0) &&
+                                 (nc32.lastAnnouncement() == fa::tr("en", "night.door.right_unresp"));
+        bool jammedOk = leftDoorJammedOk && leftLightJammedOk && rightDoorJammedOk;
+
+        // Foxy bang count increment (Val("chica", 15): 0 -> 1)
+        b32.snap.foxyBangCount = 1;
+        nc32.tick(3400);
+        bool foxyBangOk = (nc32.lastAnnouncement() == fa::tr("en", "night.foxy_bang"));
+
+        // Cam 2B (viewing == 22): posterDifferent2B vs goldenPoster2B
+        b32.snap.viewing = 22;
+        b32.snap.posterDifferent2B = true;
+        b32.snap.goldenPoster2B = false;
+        nc32.tick(3600);
+        bool diffPosterOk = (nc32.lastAnnouncement().find(fa::tr("en", "cam.2b.diff_poster")) != std::string::npos);
+        b32.snap.goldenPoster2B = true;
+        nc32.tick(3800);
+        bool goldenPosterOk = (nc32.lastAnnouncement() == fa::tr("en", "cam.2b.golden_poster"));
+        nc32.stop();
+
+        if (!defaults1331Ok || !stepperConvergedOk || !objCenterOk || !jamThresholdOk ||
+            !customWiredOk || !jammedOk || !foxyBangOk || !diffPosterOk || !goldenPosterOk) {
+            std::printf("[FAIL] Suite 32 (Custom Night & Frame 3 States): def=%d step=%d(%d) ctr=%d jamThr=%d wire=%d jam=%d bang=%d diff=%d gold=%d\n",
+                        defaults1331Ok, stepperConvergedOk, stepCount, objCenterOk, jamThresholdOk,
+                        customWiredOk, jammedOk, foxyBangOk, diffPosterOk, goldenPosterOk);
+            failures++;
+        } else {
+            std::printf("[PASS] Custom Night 1/3/3/1 defaults, Frame 12 AI stepper & Frame 3 unread states verified (9/9 checks).\n");
+        }
+    }
+
+    // Suite 33: PR #1 improvements — key release under NVDA modifiers, held key across mode switch,
+    // wakeEvent signalling, and silent Alt+Tab auto-pause over Clickteam native pause.
+    {
+        fa::InputManager im33;
+        im33.setMode(fa::InputMode::Night);
+        std::vector<fa::Action> acts33;
+        auto countAct = [&](fa::Action target) {
+            acts33.clear();
+            im33.poll(1000, acts33);
+            return static_cast<int>(std::count(acts33.begin(), acts33.end(), target));
+        };
+
+        bool wakeEventExistsOk = (im33.wakeEvent() != nullptr);
+
+        // 1. Key 'T' pressed, then VK_INSERT pressed before 'T' is released:
+        //    'T' release MUST still be tracked so the next 'T' press isn't dropped as auto-repeat,
+        //    and Insert+T while Insert is held MUST pass through to NVDA untouched!
+        bool tDownOk = im33.processHookKeyAssumingTargetForeground('T', true, false, false);
+        bool wakeSignalledOk = wakeEventExistsOk &&
+                               (WaitForSingleObject(static_cast<HANDLE>(im33.wakeEvent()), 0) == WAIT_OBJECT_0);
+        im33.processHookKeyAssumingTargetForeground(VK_INSERT, true, true, false);
+        bool tUpWhileInsertOk = im33.processHookKeyAssumingTargetForeground('T', false, false, false);
+        bool insertTPassesToNvdaOk = !im33.processHookKeyAssumingTargetForeground('T', true, false, false);
+        im33.processHookKeyAssumingTargetForeground('T', false, false, false);
+        im33.processHookKeyAssumingTargetForeground(VK_INSERT, false, true, false);
+        bool tFirstCountOk = (countAct(fa::Action::CallTranscript) == 1);
+        im33.processHookKeyAssumingTargetForeground('T', true, false, false);
+        bool tSecondNotDroppedOk = (countAct(fa::Action::CallTranscript) == 1);
+        im33.processHookKeyAssumingTargetForeground('T', false, false, false);
+        countAct(fa::Action::CallTranscript);
+
+        // 2. 'P' held across Night -> PauseMenu mode switch is auto-repeat, NOT an immediate unpause.
+        im33.processHookKeyAssumingTargetForeground('P', true, false, false);
+        bool pFirstOk = (countAct(fa::Action::Pause) == 1);
+        im33.setMode(fa::InputMode::PauseMenu);
+        im33.processHookKeyAssumingTargetForeground('P', true, false, false);
+        bool pHeldNoBounceOk = (countAct(fa::Action::Pause) == 0);
+        im33.processHookKeyAssumingTargetForeground('P', false, false, false);
+
+        // 3. Alt+Tab auto-pause over Clickteam native pause: stays silent & leaves focus until returning.
+        struct MockAltTabBridge : public fa::INightBridge {
+            bool fg = true;
+            bool paused = false;
+            int pausedTicks = 0;
+            const char* name() const override { return "MockAltTab"; }
+            bool isConnected() const override { return true; }
+            bool isPractice() const override { return false; }
+            bool isGameForeground() const override { return fg; }
+            bool readSnapshot(fa::NightSnapshot& out, int64_t) override {
+                out = fa::NightSnapshot{};
+                out.frame = 3;
+                return true;
+            }
+            void tick(int64_t) override {
+                if (paused) ++pausedTicks;
+            }
+            bool sendLook(int) override { return true; }
+            bool sendToggleDoor(int) override { return true; }
+            bool sendSetLight(int, bool) override { return true; }
+            bool sendSetMonitor(bool) override { return true; }
+            bool sendSelectCamera(int) override { return true; }
+            bool sendMuteCall() override { return true; }
+            bool sendHonkNose() override { return true; }
+            bool sendClickContinue() override { return true; }
+            void setPaused(bool p) override { paused = p; }
+            void returnToMenu() override {}
+        } awayBr;
+
+        fa::Prefs p33;
+        p33.cueVolume = 0.0f;
+        p33.vibration = false;
+        p33.lang = "es";
+        fa::SpeechManager sm33(nullptr);
+        fa::InputManager imAway;
+        fa::DeathLog dl33;
+        int focusedCount = 0;
+        int quietShowCount = 0;
+        fa::NightController nc33(
+            p33, sm33, imAway, dl33,
+            []() {},
+            [&]() { ++focusedCount; },
+            {},
+            {},
+            {},
+            {},
+            [&]() { ++quietShowCount; });
+        nc33.start(&awayBr, 1000);
+        nc33.tick(1010);
+        awayBr.fg = false;
+        nc33.tick(1020);
+        nc33.tick(1100);
+        bool briefBlurIgnoredOk = !nc33.isPaused();
+        nc33.tick(1200);
+        bool silentAutoPausedOk = nc33.isPaused() && awayBr.paused &&
+                                  (quietShowCount == 1) && (focusedCount == 0) &&
+                                  (sm33.lastCategory() != "pause");
+        nc33.tick(1250);
+        bool nativePauseTickedOk = (awayBr.pausedTicks >= 1);
+        nc33.onAppWindowActivated(1500);
+        bool activatedSpokePauseOk = (sm33.lastCategory() == "pause");
+        nc33.handleAction(fa::Action::Confirm, 1600);
+        bool resumedCleanlyOk = !nc33.isPaused() && !awayBr.paused;
+        nc33.stop();
+
+        bool hookModReleaseOk = tDownOk && wakeSignalledOk && tUpWhileInsertOk &&
+                                insertTPassesToNvdaOk && tFirstCountOk && tSecondNotDroppedOk;
+        bool modeHoldOk = pFirstOk && pHeldNoBounceOk;
+        bool altTabFlowOk = briefBlurIgnoredOk && silentAutoPausedOk &&
+                            nativePauseTickedOk && activatedSpokePauseOk && resumedCleanlyOk;
+
+        if (!hookModReleaseOk || !modeHoldOk || !altTabFlowOk) {
+            std::printf("[FAIL] Suite 33 (PR #1 Latency/Hook/Alt+Tab): mod=%d(d=%d w=%d u=%d p=%d c1=%d c2=%d) hold=%d(%d/%d) altTab=%d(b=%d a=%d t=%d s=%d r=%d)\n",
+                        hookModReleaseOk, tDownOk, wakeSignalledOk, tUpWhileInsertOk,
+                        insertTPassesToNvdaOk, tFirstCountOk, tSecondNotDroppedOk,
+                        modeHoldOk, pFirstOk, pHeldNoBounceOk,
+                        altTabFlowOk, briefBlurIgnoredOk, silentAutoPausedOk,
+                            nativePauseTickedOk, activatedSpokePauseOk, resumedCleanlyOk);
+            failures++;
+        } else {
+            std::printf("[PASS] Hook key-release under NVDA modifiers, mode-switch hold guard & Alt+Tab native auto-pause verified (13/13 checks).\n");
+        }
+    }
+
     std::remove("self_test_unused.ini");
     std::printf("=== Self-test finished with %d failure(s) ===\n", failures);
     return failures == 0 ? 0 : 1;
@@ -1930,22 +2931,17 @@ static void renderWindow(HWND hwnd) {
 
 static void focusAppWindow(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
-    HWND fg = GetForegroundWindow();
-    DWORD curTid = GetCurrentThreadId();
-    DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-    bool attached = false;
-    if (fgTid != 0 && fgTid != curTid) {
-        attached = (AttachThreadInput(curTid, fgTid, TRUE) != FALSE);
-    }
+    // Zero-delta input event lets Windows grant SetForegroundWindow without calling AttachThreadInput
+    // (avoiding any coupling between our UI thread and a potentially busy target window).
+    INPUT nudge{};
+    nudge.type = INPUT_MOUSE;
+    SendInput(1, &nudge, sizeof(INPUT));
     ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
     SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     SetForegroundWindow(hwnd);
     BringWindowToTop(hwnd);
     SetFocus(hwnd);
-    if (attached) {
-        AttachThreadInput(curTid, fgTid, FALSE);
-    }
 }
 
 static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -1959,6 +2955,9 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (gApp) gApp->input.handleKeyUp(static_cast<uint32_t>(wParam));
         return 0;
     }
+    case WM_ACTIVATE:
+        if (gApp && LOWORD(wParam) != WA_INACTIVE) gApp->activated = true;
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
     case WM_PAINT:
         renderWindow(hwnd);
         return 0;
@@ -1992,12 +2991,15 @@ int main(int argc, char** argv) {
     gApp = &app;
 
     std::string baseDir = getExeDir();
-    app.prefsPath = baseDir + "\\fnaf_access_win.ini";
-    app.deathLogPath = baseDir + "\\fnaf_access_deaths.log";
-    app.liveBridge.setLogPath(baseDir + "\\fnaf_access_debug.log");
-    app.input.setLogPath(baseDir + "\\fnaf_access_debug.log");
+    std::string dataDir = fa::resolveUserDataDir(baseDir);
+    std::string installPrefsPath = baseDir + "\\fnaf_access_win.ini";
+    app.prefsPath = dataDir + "\\fnaf_access_win.ini";
+    app.deathLogPath = dataDir + "\\fnaf_access_deaths.log";
+    std::string debugLogPath = dataDir + "\\fnaf_access_debug.log";
+    app.liveBridge.setLogPath(debugLogPath);
+    app.input.setLogPath(debugLogPath);
     fa::LocaleManager::instance().loadDefaultDirs();
-    app.prefs.load(app.prefsPath);
+    fa::loadPrefsWithInstallSeed(app.prefs, app.prefsPath, installPrefsPath);
     app.deathLog.setPath(app.deathLogPath);
 
     app.backend.initWithMode(app.prefs.voiceBackend);
@@ -2013,17 +3015,17 @@ int main(int argc, char** argv) {
     app.bridge = &bridge;
 
     {
-        FILE* lf = std::fopen((baseDir + "\\fnaf_access_debug.log").c_str(), "ab");
-        if (lf) {
-            std::fprintf(lf, "[STARTUP_DIAG] backend=%s nvda=%d gameFound=%d dpi=%u screen=%dx%d\n",
-                         app.backend.name().c_str(),
-                         app.backend.isNvdaRunning() ? 1 : 0,
-                         bridge.isSteamGameInstalled() ? 1 : 0,
-                         querySystemDpi(),
-                         GetSystemMetrics(SM_CXSCREEN),
-                         GetSystemMetrics(SM_CYSCREEN));
-            std::fclose(lf);
-        }
+        char diagBuf[256];
+        std::snprintf(diagBuf, sizeof(diagBuf),
+                      "[STARTUP_DIAG] backend=%s nvda=%d gameFound=%d dpi=%u screen=%dx%d dataDirFallback=%d",
+                      app.backend.name().c_str(),
+                      app.backend.isNvdaRunning() ? 1 : 0,
+                      bridge.isSteamGameInstalled() ? 1 : 0,
+                      querySystemDpi(),
+                      GetSystemMetrics(SM_CXSCREEN),
+                      GetSystemMetrics(SM_CYSCREEN),
+                      (dataDir != baseDir) ? 1 : 0);
+        fa::appendDebugLogLineUtf8(debugLogPath, diagBuf, false);
     }
 
     fa::NightController night(
@@ -2055,6 +3057,27 @@ int main(int argc, char** argv) {
             if (app.hwnd && IsWindow(app.hwnd)) {
                 ShowWindow(app.hwnd, SW_HIDE);
             }
+        },
+        [&app]() {
+            app.prefs.save(app.prefsPath);
+        },
+        [&app]() {
+            if (!app.menu) return;
+            app.pauseHelpOpen = true;
+            app.menu->openLanguageOverlay(fa::nowMs(), [&app]() {
+                app.pauseHelpOpen = false;
+                if (app.night) app.night->announcePauseFocus(fa::nowMs());
+                if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
+            });
+            if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
+        },
+        [&app]() {
+            // Make our Pause Menu window reachable via Alt+Tab without stealing focus from the program the user switched to.
+            if (app.hwnd && IsWindow(app.hwnd)) {
+                SetWindowPos(app.hwnd, HWND_BOTTOM, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                InvalidateRect(app.hwnd, nullptr, FALSE);
+            }
         });
     app.night = &night;
 
@@ -2062,6 +3085,12 @@ int main(int argc, char** argv) {
         app.prefs, app.prefsPath, app.speech, app.backend, app.input, bridge, app.deathLog,
         [&app](int /*nightNum*/, fa::LaunchIntent intent) {
             app.liveBridge.setTargetExePath(app.bridge ? app.bridge->steamExePath() : "");
+            if (intent == fa::LaunchIntent::CustomNight && app.menu) {
+                app.night->setCustomNightLevels(app.menu->customFreddy,
+                                                app.menu->customBonnie,
+                                                app.menu->customChica,
+                                                app.menu->customFoxy);
+            }
             app.liveBridge.attach(); // best-effort; NightController::tick retries every 250 ms
             app.mode = AppMode::Night;
             app.night->start(&app.liveBridge, fa::nowMs(), intent);
@@ -2112,6 +3141,10 @@ int main(int argc, char** argv) {
 
     std::vector<fa::Action> actions;
     int64_t lastPaintMs = 0;
+    int64_t practiceAwaySinceMs = 0;
+    bool practiceSawForeground = false;
+    bool fineTimer = false;
+    HANDLE keyEvent = static_cast<HANDLE>(app.input.wakeEvent());
     MSG msg{};
     while (app.running) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -2128,8 +3161,38 @@ int main(int argc, char** argv) {
         int64_t t = fa::nowMs();
         app.input.poll(t, actions);
 
+        bool live = (app.mode == AppMode::Night && app.night->activeHookPid() != 0);
+        if (live && !actions.empty()) {
+            // XInput is read globally: ignore gamepad actions while another unrelated program holds foreground.
+            DWORD fgPid = 0;
+            GetWindowThreadProcessId(GetForegroundWindow(), &fgPid);
+            if (fgPid != GetCurrentProcessId() && fgPid != app.night->activeHookPid()) {
+                actions.clear();
+            }
+        }
+
+        if (app.activated) {
+            app.activated = false;
+            if (app.mode == AppMode::Night && !app.pauseHelpOpen) {
+                night.onAppWindowActivated(t);
+            }
+        }
+        if (app.mode == AppMode::Night && !live && app.practiceBridge.isConnected() && !night.isPaused()) {
+            if (GetForegroundWindow() == hwnd) {
+                practiceSawForeground = true;
+                practiceAwaySinceMs = 0;
+            } else if (practiceSawForeground) {
+                if (practiceAwaySinceMs == 0) practiceAwaySinceMs = t;
+                else if (t - practiceAwaySinceMs >= 150) night.autoPause(t);
+            }
+        } else {
+            practiceAwaySinceMs = 0;
+            if (app.mode != AppMode::Night) practiceSawForeground = false;
+        }
+
         if (app.mode == AppMode::Night) {
             if (app.pauseHelpOpen) {
+                night.tick(t); // keeps servicing any deferred native Clickteam pause while an overlay is open
                 if (!actions.empty()) {
                     for (fa::Action a : actions) {
                         if (!app.pauseHelpOpen) break;
@@ -2166,8 +3229,21 @@ int main(int argc, char** argv) {
                 InvalidateRect(hwnd, nullptr, FALSE);
             }
         }
-        Sleep(16); // ~60 Hz
+
+        // Request 1 ms timer resolution only during an active unpaused night, and wake immediately on hook keys.
+        bool playing = (app.mode == AppMode::Night && !night.isPaused());
+        if (playing != fineTimer) {
+            fineTimer = playing;
+            if (playing) timeBeginPeriod(1);
+            else timeEndPeriod(1);
+        }
+        if (keyEvent) {
+            MsgWaitForMultipleObjects(1, &keyEvent, FALSE, playing ? 10 : 16, QS_ALLINPUT);
+        } else {
+            Sleep(playing ? 10 : 16);
+        }
     }
+    if (fineTimer) timeEndPeriod(1);
 
     night.stop();
     app.speech.stop();

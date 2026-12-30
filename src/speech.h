@@ -1,7 +1,12 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
+#include <deque>
+#include <functional>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 
 namespace fa {
@@ -25,7 +30,8 @@ enum class BackendKind {
     Sapi5,
 };
 
-// Low-level Windows speech backend: Tolk (preferred), NVDA Controller Client x64, SAPI 5 fallback.
+// Low-level Windows speech backend: Tolk (preferred, pinned process-wide), NVDA Controller Client x64, SAPI 5 fallback.
+// Every screen reader / SAPI call runs on one dedicated STA worker thread so a busy screen reader never stalls input.
 class SpeechBackend {
 public:
     SpeechBackend();
@@ -43,20 +49,53 @@ public:
     bool braille(const std::string& utf8Text);
     void stop();
 
-    BackendKind kind() const { return kind_; }
-    std::string name() const;
-    bool isNvdaRunning() const;
+    BackendKind kind() const { return kind_.load(); }
+    std::string name();
+    bool isNvdaRunning();
+    bool hasSapiFallbackReady() const { return sapiReady_.load(); }
+    bool ensureSapiVoice();
+    static size_t countUtf8Codepoints(const std::string& s);
 
     static std::wstring utf8ToWide(const std::string& s);
 
 private:
+    struct Job {
+        bool speech = false; // superseded by any newer interrupting speech or stop()
+        std::function<void()> run;
+    };
+
+    void ensureWorker();
+    void stopWorker();
+    void workerMain();
+    void post(bool speech, bool dropPendingSpeech, std::function<void()> fn);
+    void runSync(std::function<void()> fn);
+
+    // Worker-thread implementations (all COM / SAPI / screen-reader calls stay on worker_).
+    bool initNow(bool preferTolk);
+    bool ensureSapiVoiceNow();
+    bool speakViaSapiNow(const std::wstring& w, bool interrupt);
+    void applySapiSettingsNow(float rate, float volume);
+    void shutdownNow();
+    bool speakNow(const std::wstring& w, bool interrupt);
+    bool brailleNow(const std::wstring& w);
+    void stopNow();
+    bool isNvdaRunningNow() const;
+    std::string nameNow() const;
+
+    std::thread worker_;
+    void* wakeEvent_ = nullptr;
+    std::mutex jobMutex_;
+    std::deque<Job> jobs_;
+    bool quitWorker_ = false;
+
     void* tolkModule_ = nullptr;
     void* nvdaModule_ = nullptr;
     void* sapiVoice_ = nullptr;
+    std::atomic<bool> sapiReady_{false};
     bool comInitialized_ = false;
     float sapiRate_ = 1.4f;
     float sapiVolume_ = 1.0f;
-    BackendKind kind_ = BackendKind::None;
+    std::atomic<BackendKind> kind_{BackendKind::None};
 
     // Tolk function pointers
     void (*tolkLoad_)() = nullptr;
@@ -66,6 +105,7 @@ private:
     bool (*tolkOutput_)(const wchar_t*, bool) = nullptr;
     bool (*tolkBraille_)(const wchar_t*) = nullptr;
     bool (*tolkSilence_)() = nullptr;
+    bool (*tolkIsSpeaking_)() = nullptr;
     const wchar_t* (*tolkDetect_)() = nullptr;
 
     // NVDA Controller Client x64 function pointers
@@ -97,6 +137,7 @@ public:
     bool repeatLast(int64_t nowMs);
     bool isSpeaking(int64_t nowMs) const;
 
+    static constexpr int64_t kMaxBlockingDurationMs = 4000;
     static int64_t estimateDurationMs(const std::string& utf8Text);
 
     const std::string& lastText() const { return lastText_; }

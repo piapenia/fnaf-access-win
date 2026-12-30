@@ -31,7 +31,6 @@ Tastatur:
 - Enter oder Leertaste: bestätigen.
 - Escape: zurück.
 - R: aktuellen Eintrag wiederholen.
-- Steuerung: Sprachausgabe stummschalten.
 - F1: Hilfe und Tutorials.
 
 Gamepad (XInput):
@@ -59,7 +58,6 @@ Standard-Tastatur:
 - F1: schnelle Tastenerinnerung ohne zu pausieren.
 - P: Pause (oder Escape im Büro). Hilfe und Tutorials findest du im Pausenmenü.
 - Escape: Monitor schließen, falls geöffnet.
-- Steuerung: Sprachausgabe stummschalten.
 
 Gamepad (XInput):
 - Steuerkreuz links/rechts oder linker Stick: schrittweise drehen oder Kamera wechseln.
@@ -74,6 +72,7 @@ Gut zu wissen
 - Das Hauptmenü enthält ein geführtes Schritt-für-Schritt-Tutorial (kein Game over, angehaltene Energie) und einen Büro-Übungssimulator mit eigenen Stereo-Geräuschen.
 - Unter Optionen kannst du Sprach-Engine (NVDA / SAPI), Lautstärke für Tonsignale, Vibration, Detailgrad, Untertitel, Sprache (12 Sprachen, Standard Englisch) und Tastenbelegung anpassen sowie den Todesverlauf mit Tipps prüfen.
 - Alle Übersetzungen befinden sich im Ordner locales\ als UTF-8-JSON-Dateien (Arabisch, Chinesisch vereinfacht, Deutsch, Englisch, Französisch, Italienisch, Polnisch, Portugiesisch Brasilien, Russisch, Serbisch, neutrales Spanisch, Vietnamesisch). Du kannst Sprachen ohne Neukompilierung hinzufügen oder bearbeiten — siehe TRANSLATING.md auf GitHub.
+- Die Sprache des Mods kann jederzeit unter Optionen -> Sprache oder direkt im Pausenmenü gewechselt werden. Ein Wechsel zu einem anderen Programm (Alt+Tab) während einer Nacht pausiert das Spiel automatisch, ohne es einzufrieren; wechsle zurück zum Spiel oder zu FNAF Access, um das Pausenmenü zu öffnen.
 - Die Telefonanrufe der Nächte 1-5 haben Untertitel, die mit dem tatsächlichen Beginn der Stimme (nach dem Klingeln) synchronisiert sind. Sie pausieren mit dem Spiel und können unter Optionen -> Sprachausgabe oder im Pausenmenü umgeschaltet werden.
 - Das Öffnen des Monitors liest die aktuelle Kamera direkt vor (ohne den Vorsatz "Monitor geöffnet"), und Animatronics werden zuerst genannt (z. B. "Freddy, Bonnie und Chica auf der Showbühne, Kamera 1A").
 

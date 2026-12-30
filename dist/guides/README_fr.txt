@@ -31,7 +31,6 @@ Clavier :
 - Entrée ou Espace : valider.
 - Échap : retour.
 - R : répéter l'élément actuel.
-- Contrôle : couper la parole.
 - F1 : Aide et tutoriels.
 
 Manette (XInput) :
@@ -59,7 +58,6 @@ Clavier par défaut :
 - F1 : rappel rapide des touches sans mettre en pause.
 - P : pause (ou Échap dans le bureau). Aide et tutoriels se trouve dans le menu de pause.
 - Échap : fermer le moniteur s'il est ouvert.
-- Contrôle : couper la parole.
 
 Manette (XInput) :
 - Croix directionnelle gauche/droite ou stick gauche : tourner étape par étape ou changer de caméra.
@@ -74,6 +72,7 @@ Bon à savoir
 - Le menu principal inclut un tutoriel guidé étape par étape (sans fin de partie, énergie figée) et un simulateur d'entraînement au bureau avec ses propres sons stéréo.
 - Options permet de régler le moteur vocal (NVDA / SAPI), le volume des signaux sonores, la vibration, le niveau de détail, les sous-titres, la langue (12 langues, anglais par défaut), la personnalisation des touches et de consulter l'historique des morts avec des conseils.
 - Toutes les traductions se trouvent dans le dossier locales\ sous forme de fichiers JSON UTF-8 (allemand, anglais, arabe, chinois simplifié, espagnol neutre, français, italien, polonais, portugais du Brésil, russe, serbe, vietnamien). Vous pouvez ajouter ou modifier des langues sans recompiler — consultez TRANSLATING.md sur GitHub.
+- Vous pouvez changer la langue du mod à tout moment dans Options -> Langue ou directement depuis le menu de pause en partie. Basculer vers un autre programme (Alt+Tab) pendant une nuit met automatiquement le jeu en pause sans le figer ; revenez au jeu ou à FNAF Access pour ouvrir le menu de pause.
 - Les appels téléphoniques des nuits 1 à 5 disposent de sous-titres synchronisés avec le moment où la voix commence réellement (après les sonneries). Ils se mettent en pause avec le jeu et peuvent être activés ou désactivés dans Options -> Narration ou dans le menu de pause.
 - Ouvrir le moniteur annonce directement la caméra actuelle (sans préfixe "Moniteur ouvert"), et les animatroniques sont annoncés en premier (par exemple : "Freddy, Bonnie et Chica sur la scène, caméra 1A").
 

@@ -31,7 +31,6 @@ Keyboard:
 - Enter or Space: confirm.
 - Escape: back.
 - R: repeat current item.
-- Control: silence speech.
 - F1: Help and tutorials.
 
 Gamepad (XInput):
@@ -59,7 +58,6 @@ Default keyboard:
 - F1: quick key reminder without pausing.
 - P: pause (or Escape in the office). Help and tutorials is inside the pause menu.
 - Escape: close the monitor if open.
-- Control: silence speech.
 
 Gamepad (XInput):
 - D-Pad left/right or left stick: step turn or switch camera.
@@ -74,6 +72,7 @@ Good to Know
 - The main menu includes a guided step-by-step tutorial (no game over, frozen power) and an office practice simulator with its own stereo sounds.
 - Options lets you tweak narrator engine (NVDA / SAPI), cue volume, vibration, detail level, subtitles, language (12 languages, English default), keybinds, and check death history with tips.
 - All translations live in the locales\ folder as UTF-8 JSON files (Arabic, Chinese Simplified, English, French, German, Italian, Polish, Portuguese Brazil, Russian, Serbian, neutral Spanish, Vietnamese). You can add or edit languages without recompiling — see TRANSLATING.md on GitHub.
+- You can switch the mod language anytime in Options -> Language or directly from the in-game pause menu. Switching to another program (Alt+Tab) during a night pauses the game automatically without freezing it; switch back to the game or to FNAF Access to open the pause menu.
 - Nights 1-5 phone calls have subtitles synced to when the voice actually starts (after the rings). They pause with the game and can be toggled in Options -> Narration or the pause menu.
 - Opening the monitor reads the current camera directly (no "Monitor up" prefix), and animatronics are announced first (e.g., "Freddy, Bonnie and Chica on the show stage, camera 1A").
 

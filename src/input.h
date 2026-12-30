@@ -101,6 +101,8 @@ public:
     void handleKeyDown(uint32_t vk, bool repeat);
     void handleKeyUp(uint32_t vk);
     void poll(int64_t nowMs, std::vector<Action>& outActions);
+    // Signalled by the hook thread when a key is queued, so the main loop can wake immediately.
+    void* wakeEvent() const { return wakeEvent_; }
 
     bool isGamepadConnected() const { return connectedController_ >= 0; }
     int connectedControllerIndex() const { return connectedController_; }
@@ -111,11 +113,15 @@ public:
 
     // Internal callback invoked by WH_KEYBOARD_LL proc.
     bool processHookKey(uint32_t vk, bool isDown, bool isExtended, bool isAltDown);
+    // Core hook key logic once target foreground eligibility is confirmed (exposed for deterministic --self-test).
+    bool processHookKeyAssumingTargetForeground(uint32_t vk, bool isDown, bool isExtended, bool isAltDown);
     // Process a drained hook event with auto-repeat filtering (public for deterministic --self-test).
     void processDrainedHookEvent(uint32_t vk, bool isDown);
+    uint32_t fallbackRestartCount() const { return fallbackRestartCount_; }
 
 private:
     void logLine(const std::string& msg) const;
+    void queueHookEvent(uint32_t vk, bool isDown);
     void rebuildHandledVkTables();
     void hookThreadMain();
     void syncAsyncKeySnapshot();
@@ -145,6 +151,13 @@ private:
         uint16_t rightMotorSpeed;
     };
 
+    void* wakeEvent_ = nullptr;
+    std::atomic<bool> hookSwallowed_[256] = {};
+    std::atomic<bool> screenReaderInsertDown_{false};
+    std::atomic<bool> screenReaderCapsDown_{false};
+    int64_t nextPadScanMs_ = 0;
+    int nextPadSlot_ = 0;
+
     void* xinputModule_ = nullptr;
     unsigned long (*getState_)(unsigned long, void*) = nullptr;
     unsigned long (*setState_)(unsigned long, void*) = nullptr;
@@ -166,6 +179,8 @@ private:
     std::atomic<bool> pauseHandledVk_[256] = {};
     std::atomic<int64_t> lastHookKeyMs_{0};
     std::atomic<bool> loggedFirstHookKey_{false};
+    std::atomic<bool> hookLCtrlDown_{false};
+    std::atomic<bool> hookRCtrlDown_{false};
     std::mutex hookQueueMutex_;
     std::vector<std::pair<uint32_t, bool>> hookRawQueue_;
     bool prevAsyncKeyDown_[256] = {};
@@ -174,6 +189,7 @@ private:
     bool fallbackFiredDown_[256] = {};
     bool wasTargetForeground_ = false;
     int64_t lastFallbackRestartMs_ = 0;
+    uint32_t fallbackRestartCount_ = 0;
 
     int connectedController_ = -1;
     uint16_t prevButtons_ = 0;

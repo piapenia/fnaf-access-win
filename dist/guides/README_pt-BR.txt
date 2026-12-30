@@ -31,7 +31,6 @@ Teclado:
 - Enter ou Espaço: confirmar.
 - Escape: voltar.
 - R: repetir o item atual.
-- Control: silenciar a fala.
 - F1: Ajuda e tutoriais.
 
 Controle (XInput):
@@ -59,7 +58,6 @@ Teclado padrão:
 - F1: lembrete rápido das teclas sem pausar.
 - P: pausa (ou Escape no escritório). Ajuda e tutoriais fica dentro do menu de pausa.
 - Escape: fecha o monitor se estiver aberto.
-- Control: silencia a fala.
 
 Controle (XInput):
 - Direcional esquerda/direita ou analógico esquerdo: virar passo a passo ou trocar de câmera.
@@ -74,6 +72,7 @@ Bom Saber
 - O menu principal inclui um tutorial guiado passo a passo (sem fim de jogo e com energia congelada) e um simulador de prática de escritório com sons estéreo próprios.
 - Em Opções você pode ajustar o mecanismo do narrador (NVDA / SAPI), volume dos avisos sonoros, vibração, nível de detalhe, legendas, idioma (12 idiomas, inglês como padrão), personalização de teclas e consultar o histórico de mortes com dicas.
 - Todas as traduções ficam na pasta locales\ como arquivos JSON em UTF-8 (árabe, chinês simplificado, inglês, francês, alemão, italiano, polonês, português do Brasil, russo, sérvio, espanhol neutro e vietnamita). Você pode adicionar ou editar idiomas sem recompilar — veja TRANSLATING.md no GitHub.
+- Você pode mudar o idioma do mod a qualquer momento em Opções -> Idioma ou diretamente no menu de pausa durante a partida. Alternar para outro programa (Alt+Tab) durante uma noite pausa o jogo automaticamente sem travá-lo; volte ao jogo ou ao FNAF Access para abrir o menu de pausa.
 - As ligações telefônicas das noites 1 a 5 têm legendas sincronizadas com o momento em que a voz realmente começa (após os toques). Elas pausam junto com o jogo e podem ser ativadas ou desativadas em Opções -> Narração ou no menu de pausa.
 - Abrir o monitor lê diretamente a câmera atual (sem o prefixo "Monitor aberto" e sem bipes de câmera ou monitor), e os animatrônicos são anunciados primeiro (por exemplo, "Freddy, Bonnie e Chica no palco principal, câmera 1A").
 

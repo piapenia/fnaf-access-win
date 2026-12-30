@@ -76,6 +76,12 @@ void MenuController::openHelpOverlay(int64_t t, std::function<void()> onClose) {
     pushScreen(buildHelp(), t);
 }
 
+void MenuController::openLanguageOverlay(int64_t t, std::function<void()> onClose) {
+    overlayOnClose_ = std::move(onClose);
+    stack_.clear();
+    pushScreen(buildLanguageMenu(), t);
+}
+
 void MenuController::rebuildMainInPlace() {
     if (stack_.empty()) return;
     int oldFocus = stack_[0].focus;
@@ -89,6 +95,7 @@ MenuScreen MenuController::buildByKind(ScreenKind kind) {
     switch (kind) {
     case ScreenKind::Main:       return buildMainMenu();
     case ScreenKind::Options:    return buildOptions();
+    case ScreenKind::Language:   return buildLanguageMenu();
     case ScreenKind::Voice:      return buildVoice();
     case ScreenKind::Sound:      return buildSound();
     case ScreenKind::Narration:  return buildNarration();
@@ -203,7 +210,8 @@ void MenuController::handleAction(Action action, int64_t t) {
             return;
         }
         skipNextAdjustSpeak_ = false;
-        item.onAdjust(action == Action::Right ? 1 : -1);
+        auto adjustFn = item.onAdjust;
+        adjustFn(action == Action::Right ? 1 : -1);
         AudioCues::playMenuBlip(prefs_.cueVolume);
         input_.vibrate(t, 12, 0.3f, 0.2f);
         bool didRebuildTop = pendingRebuildTop_;
@@ -221,11 +229,13 @@ void MenuController::handleAction(Action action, int64_t t) {
         if (item.onActivate) {
             AudioCues::playMenuBlip(prefs_.cueVolume);
             input_.vibrate(t, 25, 0.45f, 0.45f);
-            item.onActivate();
+            auto activateFn = item.onActivate;
+            activateFn();
             applyPendingRebuilds(t, true);
         } else if (item.onAdjust) {
             skipNextAdjustSpeak_ = false;
-            item.onAdjust(1);
+            auto adjustFn = item.onAdjust;
+            adjustFn(1);
             AudioCues::playMenuBlip(prefs_.cueVolume);
             input_.vibrate(t, 12, 0.3f, 0.2f);
             bool didRebuildTop = pendingRebuildTop_;
@@ -483,7 +493,7 @@ MenuScreen MenuController::buildOptions() {
             return tr(prefs_.lang, "menu.options.language") + ": "
                  + LocaleManager::instance().displayName(prefs_.lang);
         },
-        nullptr,
+        [this]() { pushScreen(buildLanguageMenu(), nowMs()); },
         [this](int d) {
             prefs_.lang = LocaleManager::instance().nextLocale(prefs_.lang, d);
             savePrefs();
@@ -520,6 +530,65 @@ MenuScreen MenuController::buildOptions() {
         [this]() { popScreen(nowMs()); },
         nullptr, false
     });
+    return s;
+}
+
+MenuScreen MenuController::buildLanguageMenu() {
+    MenuScreen s;
+    s.kind = ScreenKind::Language;
+    s.title = tr(prefs_.lang, "menu.options.language");
+
+    const auto& locs = LocaleManager::instance().locales();
+    int initialFocus = 0;
+    for (size_t i = 0; i < locs.size(); ++i) {
+        if (locs[i].code == prefs_.lang) {
+            initialFocus = static_cast<int>(i);
+        }
+        std::string code = locs[i].code;
+        std::string labelStr = locs[i].displayLabel;
+        s.items.push_back(MenuItem{
+            [labelStr]() { return labelStr; },
+            [this, code]() {
+                MenuController* self = this;
+                std::string chosen = code;
+                self->prefs_.lang = chosen;
+                self->savePrefs();
+                if (self->overlayOnClose_) {
+                    auto cb = std::move(self->overlayOnClose_);
+                    self->overlayOnClose_ = nullptr;
+                    self->stack_.clear();
+                    cb();
+                    return;
+                }
+                if (self->stack_.size() > 1) {
+                    self->stack_.pop_back();
+                    self->rebuildMainInPlace();
+                    ScreenKind parentKind = self->stack_.back().kind;
+                    int parentFocus = self->stack_.back().focus;
+                    if (parentKind != ScreenKind::Other) {
+                        self->stack_.back() = self->buildByKind(parentKind);
+                        if (!self->stack_.back().items.empty()) {
+                            self->stack_.back().focus = std::clamp(
+                                parentFocus, 0, static_cast<int>(self->stack_.back().items.size()) - 1);
+                        }
+                    }
+                    self->speakFocus(nowMs(), self->stack_.back().title + ". ");
+                } else {
+                    self->pendingRebuildTop_ = true;
+                    self->pendingSpeakPrefix_.clear();
+                }
+            },
+            nullptr,
+            false
+        });
+    }
+
+    s.items.push_back(MenuItem{
+        [this]() { return tr(prefs_.lang, "menu.back"); },
+        [this]() { popScreen(nowMs()); },
+        nullptr, false
+    });
+    s.focus = initialFocus;
     return s;
 }
 
@@ -658,22 +727,47 @@ MenuScreen MenuController::buildSound() {
     return s;
 }
 
+std::wstring MenuController::buildOpenFileFilterWide(const std::string& filterSpec) {
+    static const char* kDefaultSpec = "Executables (*.exe)|*.exe|All files (*.*)|*.*";
+    std::string spec = filterSpec;
+    size_t pipes = 0;
+    for (char c : spec) {
+        if (c == '|') ++pipes;
+    }
+    if (spec.empty() || pipes == 0 || (pipes % 2) == 0) {
+        spec = kDefaultSpec;
+    }
+    while (!spec.empty() && spec.back() == '|') {
+        spec.pop_back();
+    }
+    std::wstring wide = utf8ToWidePath(spec);
+    if (wide.empty()) {
+        wide = L"Executables (*.exe)|*.exe|All files (*.*)|*.*";
+    }
+    for (wchar_t& ch : wide) {
+        if (ch == L'|') ch = L'\0';
+    }
+    wide.push_back(L'\0');
+    wide.push_back(L'\0');
+    return wide;
+}
+
 bool MenuController::promptSelectGameExe(int64_t t) {
-    wchar_t fileBuf[MAX_PATH] = {};
+    std::vector<wchar_t> fileBuf(4096, L'\0');
+    std::wstring filterW = buildOpenFileFilterWide(
+        tr(prefs_.lang, "menu.exe_filter", "Executables (*.exe)|*.exe|All files (*.*)|*.*"));
     OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = GetForegroundWindow();
-    ofn.lpstrFilter = (prefs_.lang == "en")
-        ? L"Executables (*.exe)\0*.exe\0All files (*.*)\0*.*\0"
-        : L"Executables (*.exe)\0*.exe\0Todos los archivos (*.*)\0*.*\0";
-    ofn.lpstrFile = fileBuf;
-    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrFilter = filterW.c_str();
+    ofn.lpstrFile = fileBuf.data();
+    ofn.nMaxFile = static_cast<DWORD>(fileBuf.size());
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
     if (GetOpenFileNameW(&ofn)) {
-        int needed = WideCharToMultiByte(CP_UTF8, 0, fileBuf, -1, nullptr, 0, nullptr, nullptr);
+        int needed = WideCharToMultiByte(CP_UTF8, 0, fileBuf.data(), -1, nullptr, 0, nullptr, nullptr);
         if (needed > 1) {
             std::string chosen(static_cast<size_t>(needed - 1), '\0');
-            WideCharToMultiByte(CP_UTF8, 0, fileBuf, -1, chosen.data(), needed, nullptr, nullptr);
+            WideCharToMultiByte(CP_UTF8, 0, fileBuf.data(), -1, chosen.data(), needed, nullptr, nullptr);
             prefs_.steamExePath = chosen;
             savePrefs();
             bridge_.refresh();
@@ -701,22 +795,12 @@ MenuScreen MenuController::buildSystemStatus() {
                 gameState = trf(prefs_.lang, "menu.system.manual_path",
                                 {{"name", SteamProcessBridge::extractFileName(bridge_.steamExePath())}});
             } else if (bridge_.isSteamGameInstalled()) {
-                std::string exeDir;
-                wchar_t modBuf[MAX_PATH] = {};
-                DWORD len = GetModuleFileNameW(nullptr, modBuf, MAX_PATH);
-                if (len > 0 && len < MAX_PATH) {
-                    int n = WideCharToMultiByte(CP_UTF8, 0, modBuf, static_cast<int>(len), nullptr, 0, nullptr, nullptr);
-                    if (n > 0) {
-                        exeDir.resize(static_cast<size_t>(n));
-                        WideCharToMultiByte(CP_UTF8, 0, modBuf, static_cast<int>(len), exeDir.data(), n, nullptr, nullptr);
-                        size_t sl = exeDir.find_last_of("\\/");
-                        if (sl != std::string::npos) exeDir = exeDir.substr(0, sl);
-                    }
-                }
+                std::wstring exeDirW = getExecutableDirWide();
                 std::string gameDir = bridge_.steamExePath();
                 size_t gsl = gameDir.find_last_of("\\/");
                 if (gsl != std::string::npos) gameDir = gameDir.substr(0, gsl);
-                if (!exeDir.empty() && !gameDir.empty() && _stricmp(exeDir.c_str(), gameDir.c_str()) == 0) {
+                std::wstring gameDirW = utf8ToWidePath(gameDir);
+                if (!exeDirW.empty() && !gameDirW.empty() && _wcsicmp(exeDirW.c_str(), gameDirW.c_str()) == 0) {
                     gameState = trf(prefs_.lang, "menu.system.found_local",
                                     {{"name", SteamProcessBridge::extractFileName(bridge_.steamExePath())}});
                 } else {

@@ -46,7 +46,7 @@
 
     "app.window_title_night": "FNAF Access — Modalità Notte",
 
-    "menu.hint_bar": "Su/Giù: sposta   Sin/Des: cambia   Invio/A: seleziona   Esc/B: indietro   R: ripeti   Ctrl: silenzia",
+    "menu.hint_bar": "Su/Giù: sposta   Sin/Des: cambia   Invio/A: seleziona   Esc/B: indietro   R: ripeti",
     "menu.yn.on": "attivo",
     "menu.yn.off": "disattivo",
     "menu.detail.minimal": "minimo",
@@ -379,7 +379,7 @@
     "night.light.right_unresp": "La luce destra non si accende.",
     "night.light.on_cam_msg": "Premi {monitor} o Escape per tornare alle porte dell'ufficio e usare le luci.",
 
-    "night.quick_controls": "Comandi della notte: {left} e {right} girano passo dopo passo passando dal centro verso le porte, oppure cambiano telecamera. {center} guarda al centro o ripete la telecamera. {monitor} apre o chiude il monitor delle telecamere. {door} apre o chiude la porta che stai guardando. Tieni premuto {light} per accendere la luce del lato che stai guardando e rilascia per spegnerla. A monitor aperto, i tasti da 1 a 9, 0 e meno passano tra le telecamere. {mute} silenzia la chiamata, {transcript} legge la chiamata completa, {hint} dà un consiglio tattico, {time} ora, {power} energia, {status} riepilogo, {describe} descrivi vista, {nose} suona il naso di Freddy, {repeat} ripeti, Control silenzia, {pause} pausa (oppure Escape in ufficio), da cui puoi anche aprire Aiuto e tutorial.",
+    "night.quick_controls": "Comandi della notte: {left} e {right} girano passo dopo passo passando dal centro verso le porte, oppure cambiano telecamera. {center} guarda al centro o ripete la telecamera. {monitor} apre o chiude il monitor delle telecamere. {door} apre o chiude la porta che stai guardando. Tieni premuto {light} per accendere la luce del lato che stai guardando e rilascia per spegnerla. A monitor aperto, i tasti da 1 a 9, 0 e meno passano tra le telecamere. {mute} silenzia la chiamata, {transcript} legge la chiamata completa, {hint} dà un consiglio tattico, {time} ora, {power} energia, {status} riepilogo, {describe} descrivi vista, {nose} suona il naso di Freddy, {repeat} ripeti, {pause} pausa (oppure Escape in ufficio), da cui puoi anche aprire Aiuto e tutorial.",
 
     "night.hint.power_out": "Consiglio: l'energia è finita. Porte, luci e monitor non rispondono più. Aspetta e spera che arrivino le 6 del mattino prima che Freddy attacchi.",
     "night.hint.golden": "Consiglio urgente: Golden Freddy è nel tuo ufficio! Apri subito il monitor con {monitor} per farlo sparire.",
@@ -518,11 +518,11 @@
     "help.controls": [
       "Questa versione per Windows usa direttamente NVDA (con supporto Braille e fallback automatico a SAPI), mantenendo voce e velocità del tuo screen reader senza toccare i tasti modificatori di NVDA né Maiusc.",
       "Ogni tasto di azione della notte può essere personalizzato in Opzioni, Personalizza tasti.",
-      "Nei menu, tastiera: Freccia Su e Freccia Giù (o W e S) scorrono le voci, Freccia Sinistra e Freccia Destra (o A e D) cambiano i valori, Invio o Spazio seleziona, Escape torna indietro, R ripete la voce selezionata, Control silenzia la voce.",
+      "Nei menu, tastiera: Freccia Su e Freccia Giù (o W e S) scorrono le voci, Freccia Sinistra e Freccia Destra (o A e D) cambiano i valori, Invio o Spazio seleziona, Escape torna indietro e R ripete la voce selezionata.",
       "Nei menu, gamepad (XInput): croce direzionale o levetta sinistra Su e Giù scorre le voci, Sinistra e Destra cambia i valori, A seleziona, B torna indietro, Y ripete la voce selezionata, X silenzia la voce.",
       "Durante la notte, comandi di movimento e ufficio: {left} e {right} girano passo dopo passo passando dal centro verso le porte sinistra e destra (oppure cambiano telecamera a monitor aperto). {center} guarda direttamente al centro (o ripete la telecamera corrente). {monitor} apre o chiude il monitor delle telecamere (anche Escape lo chiude quando è aperto). Devi guardare verso una porta per usarla: {door} apre o chiude quella porta, e tenere premuto {light} accende la luce di quel lato (rilascia per spegnerla).",
       "Accesso diretto alle telecamere (solo fila superiore, a monitor aperto): i tasti da 1 a 9, 0 e meno saltano tra le telecamere dalla 1A alla 7. Non aprono il monitor dall'ufficio.",
-      "Informazioni e utilità, tastiera: {time} dice l'ora, {power} indica energia e consumo, {status} legge il riepilogo completo, {describe} descrive in dettaglio la vista attuale dell'ufficio o della telecamera, {hint} fornisce un consiglio tattico, {transcript} legge la trascrizione completa della chiamata della notte corrente, {mute} silenzia o chiude la chiamata, {nose} suona il naso di Freddy, {repeat} ripete l'ultimo annuncio, {help} legge un elenco rapido dei tasti della notte senza mettere in pausa, Control silenzia la voce, {pause} o Escape mette in pausa (da cui puoi anche aprire Aiuto e tutorial).",
+      "Informazioni e utilità, tastiera: {time} dice l'ora, {power} indica energia e consumo, {status} legge il riepilogo completo, {describe} descrive in dettaglio la vista attuale dell'ufficio o della telecamera, {hint} fornisce un consiglio tattico, {transcript} legge la trascrizione completa della chiamata della notte corrente, {mute} silenzia o chiude la chiamata, {nose} suona il naso di Freddy, {repeat} ripete l'ultimo annuncio, {help} legge un elenco rapido dei tasti della notte senza mettere in pausa, {pause} o Escape mette in pausa (da cui puoi anche aprire Aiuto e tutorial).",
       "Durante la notte, gamepad (XInput): croce direzionale Sinistra e Destra o levetta sinistra girano passo dopo passo passando dal centro o cambiano telecamera; A apre o chiude la porta che stai guardando; tieni premuto X per accendere la luce del lato che stai guardando (rilascia per spegnerla); Y apre o chiude il monitor; B chiude il monitor o centra la vista; croce direzionale Su dice l'ora; croce direzionale Giù dice l'energia; Back/View legge il riepilogo; R3 descrive la scena; L3 silenzia la chiamata; Start mette in pausa.",
       "Controlla sempre le cuffie prima di iniziare una notte: usa Prova avviso di Foxy in Opzioni per verificare il canale stereo sull'orecchio sinistro."
     ],

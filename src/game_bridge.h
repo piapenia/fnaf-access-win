@@ -27,6 +27,8 @@ public:
 
     void refresh() override;
     static std::string extractFileName(const std::string& path);
+    static bool isSteamLibraryExePath(const std::string& exePath, const std::string& defaultSteamExe = "");
+    static bool isSteamClientInstalled();
 
     bool isSteamGameInstalled() const override { return !exePath_.empty(); }
     std::string steamExePath() const override { return exePath_; }

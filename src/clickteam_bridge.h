@@ -23,36 +23,45 @@ public:
     static constexpr uint32_t kRvaRunHeader  = 0x0ac9b4;
     static constexpr uint32_t kRvaMainWin    = 0x0ac988;
 
-    static constexpr uint32_t kAppGaFlags    = 0x14;
-    static constexpr uint32_t kAppMainWin    = 0x1d0;
-    static constexpr uint32_t kAppEditWin    = 0x1d4;
-    static constexpr uint32_t kAppFramePtr   = 0x1d8;
-    static constexpr uint32_t kAppCurFrame   = 0x1f0;
+    static constexpr uint32_t kAppGaFlags         = 0x14;
+    static constexpr uint32_t kAppMainWin         = 0x1d0;
+    static constexpr uint32_t kAppEditWin         = 0x1d4;
+    static constexpr uint32_t kAppFramePtr        = 0x1d8;
+    static constexpr uint32_t kAppTransitionState = 0x1e4;
+    static constexpr uint32_t kAppCurFrame        = 0x1f0;
 
-    static constexpr uint32_t kFrameRunHdr   = 0x7c;
+    static constexpr uint32_t kFrameRunHdr        = 0x7c;
 
-    static constexpr uint32_t kRhMouseFlags  = 0x28;
-    static constexpr uint32_t kRhMaxObjects  = 0x40;
-    static constexpr uint32_t kRhDisplayX    = 0xb0;
-    static constexpr uint32_t kRhDisplayY    = 0xb4;
-    static constexpr uint32_t kRhMouseX      = 0x150;
-    static constexpr uint32_t kRhMouseY      = 0x154;
-    static constexpr uint32_t kRhRawMouseX   = 0x158;
-    static constexpr uint32_t kRhRawMouseY   = 0x15C;
-    static constexpr uint32_t kRhXMin        = 0x190;
-    static constexpr uint32_t kRhFlagsByte   = 0x1a7;
-    static constexpr uint32_t kRhObjListHead = 0x4f0;
-    static constexpr uint32_t kRhObjList     = 0x1278;
+    static constexpr uint32_t kRhMouseFlags       = 0x28;
+    static constexpr uint32_t kRhMaxObjects       = 0x40;
+    static constexpr uint32_t kRhDisplayX         = 0xb0;
+    static constexpr uint32_t kRhDisplayY         = 0xb4;
+    static constexpr uint32_t kRhMouseX           = 0x150;
+    static constexpr uint32_t kRhMouseY           = 0x154;
+    static constexpr uint32_t kRhRawMouseX        = 0x158;
+    static constexpr uint32_t kRhRawMouseY        = 0x15C;
+    static constexpr uint32_t kRhPauseCount       = 0x178;
+    static constexpr uint32_t kRhXMin             = 0x190;
+    static constexpr uint32_t kRhFlagsByte        = 0x1a7;
+    static constexpr uint32_t kRhObjListHead      = 0x4f0;
+    static constexpr uint32_t kRhObjList          = 0x1278;
+
+    static constexpr uint32_t kWmCommandPause     = 0x03F4;
 
     static constexpr uint32_t kHoType        = 0x18;
     static constexpr uint32_t kHoOiList      = 0x1c;
     static constexpr uint32_t kHoX           = 0x4c;
     static constexpr uint32_t kHoY           = 0x54;
+    static constexpr uint32_t kHoImgXSpot    = 0x58;
+    static constexpr uint32_t kHoImgYSpot    = 0x5c;
+    static constexpr uint32_t kHoImgWidth    = 0x60;
+    static constexpr uint32_t kHoImgHeight   = 0x64;
     static constexpr uint32_t kHoNext        = 0x96;
     static constexpr uint32_t kHoRSprOff     = 0xbc;
     static constexpr uint32_t kRsFlags       = 0x20;
     static constexpr uint32_t kHoRvValuesPtr = 0x242;
     static constexpr uint32_t kHoRvCount     = 0x246;
+    static constexpr uint32_t kCValueStride  = 0x10;
     static constexpr uint32_t kOilNameDefault = 0x5a;
 
     static constexpr uint32_t kCounterType   = 0x202;
@@ -79,9 +88,12 @@ public:
     bool isConnected() const override { return procHandle_ != nullptr; }
     bool isPractice() const override { return false; }
     uint32_t targetProcessId() const override { return pid_; }
+    bool hasLastProcessExitCode() const override { return hasLastExitCode_; }
+    uint32_t lastProcessExitCode() const override { return lastExitCode_; }
 
     bool readSnapshot(NightSnapshot& out, int64_t nowMs) override;
     void tick(int64_t nowMs) override;
+    bool isGameForeground() const override;
 
     bool sendLook(int side) override;
     bool sendToggleDoor(int side) override;
@@ -92,6 +104,7 @@ public:
     bool sendHonkNose() override;
     bool sendClickContinue() override;
     bool sendTitleOption(LaunchIntent intent) override;
+    void setCustomNightLevels(int freddy, int bonnie, int chica, int foxy) override;
     bool sendCustomNightStart() override;
     void setPaused(bool paused) override;
     void returnToMenu() override;
@@ -101,6 +114,14 @@ public:
     static int scaleLogicalCoord(int logicalVal, int logicalSpan, int targetSpan);
     // Maps LaunchIntent to FNAF 1 Frame 1 "option selected" counter value (0..3, or -1).
     static int titleOptionTarget(LaunchIntent intent);
+    // Computes bounding-box visual center regardless of hotspot alignment (verified @ PE 0x14c4).
+    static void computeObjectCenter(int32_t x, int32_t y, int32_t xSpot, int32_t ySpot,
+                                    int32_t width, int32_t height, int& outCx, int& outCy);
+    // Checks proximity between Bonnie/Chica and "got you left"/"got you right" office jam markers.
+    static bool isAnimatronicAtJamMarker(int32_t animX, int32_t animY, int32_t markerX, int32_t markerY);
+    // Pure closed-loop Custom Night Frame 12 stepper: returns -1 if counters not ready,
+    // 1 if outSlot (0..3) needs a click in outDir (-1 left, +1 right), or 0 when all 4 match (click Ready).
+    static int nextCustomNightStep(const int currentAi[4], const int targetAi[4], int& outSlot, int& outDir);
 
     // Diagnostic report for CLI --probe-game.
     std::string probeReport();
@@ -111,6 +132,10 @@ private:
         int16_t type = 0;
         int32_t x = 0;
         int32_t y = 0;
+        int32_t xSpot = 0;
+        int32_t ySpot = 0;
+        int32_t width = 0;
+        int32_t height = 0;
         bool visible = true;
         int32_t counterVal = 0;
         int32_t altVal0 = -1;
@@ -136,6 +161,7 @@ private:
     bool validateRunAppPtr(uint32_t pApp, int32_t& outFrame) const;
     bool autoProbeRunAppRva();
     std::string readOilName(uint32_t oilAddr) const;
+    int32_t readAltValAt(uint32_t pObj, uint32_t index, int& outUsedOff) const;
     int32_t readFirstAltVal(uint32_t pObj, int& outUsedOff) const;
     bool autoProbeOilNameOffset(uint32_t rhPtr, int32_t maxObj, uint32_t objListPtr);
     void collectObjects(uint32_t rhPtr, std::unordered_map<std::string, ObjInfo>& outMap);
@@ -147,16 +173,24 @@ private:
     void postMouseEvent(int lx, int ly, int kind);
     void postKeyEvent(uint32_t vk, bool down);
     void cancelPendingQueue();
+    void releaseMouseButton();
+    void* topWindow() const;
+    bool updateGameReady(int64_t nowMs);
     void scheduleMonitorSweep(int64_t baseMs, int dwellMs);
     void queueAction(int lx, int ly, int kind, int delayMs);
     void queueClick(int lx, int ly, int delayMs);
     void queueKeyTap(uint32_t vk, int delayMs = 0);
-    void suspendProcess(bool suspend);
+    bool queryNativePauseState(int32_t& outPauseCount, int32_t& outTransitionState, uint32_t& outRhPtr) const;
+    void* findNativePauseDialog() const;
+    bool requestNativePause();
+    bool dismissNativePauseDialog();
 
     std::string logPath_;
     std::string targetExeName_;
     void* procHandle_ = nullptr;
     uint32_t pid_ = 0;
+    bool hasLastExitCode_ = false;
+    uint32_t lastExitCode_ = 0;
     uint32_t modBase_ = 0;
     uint32_t rvaRunApp_ = kRvaRunApp;
     bool probedRunAppRva_ = false;
@@ -172,6 +206,16 @@ private:
     bool needInitialCenter_ = false;
     int64_t centeringDeadlineMs_ = 0;
     bool paused_ = false;
+    int64_t pausedAtMs_ = 0;
+    bool pendingNativePause_ = false;
+    int64_t nextNativePauseTryMs_ = 0;
+    bool gameReady_ = false;
+    int64_t readyCandidateMs_ = 0;
+    int64_t wantFocusUntilMs_ = 0;
+    int64_t nextFocusTryMs_ = 0;
+    int64_t lastClickDoneMs_ = 0;
+    std::unordered_map<uint32_t, std::string> nameCache_;
+    int64_t nameCacheAtMs_ = 0;
     bool userMutedCall_ = false;
     bool pendingMuteCall_ = false;
     bool sawMuteVisWhilePending_ = false;
@@ -195,6 +239,11 @@ private:
     int titleStepAttempts_ = 0;
     int titleKeyMovesSent_ = 0;
     int64_t titleStepNextMs_ = 0;
+    bool hasCustomAiTargets_ = false;
+    int desiredCustomAi_[4] = { 1, 3, 3, 1 };
+    bool pendingCustomNightStart_ = false;
+    int customStepAttempts_ = 0;
+    int64_t customStepNextMs_ = 0;
     int lastLoggedViewing_ = -1;
     int lastLoggedClientW_ = 0;
     int lastLoggedClientH_ = 0;

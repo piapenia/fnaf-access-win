@@ -46,7 +46,7 @@
 
     "app.window_title_night": "FNAF Access — Chế độ Đêm",
 
-    "menu.hint_bar": "Lên/Xuống: di chuyển   Trái/Phải: thay đổi   Enter/A: chọn   Esc/B: quay lại   R: đọc lại   Ctrl: im lặng",
+    "menu.hint_bar": "Lên/Xuống: di chuyển   Trái/Phải: thay đổi   Enter/A: chọn   Esc/B: quay lại   R: đọc lại",
     "menu.yn.on": "bật",
     "menu.yn.off": "tắt",
     "menu.detail.minimal": "tối giản",
@@ -379,7 +379,7 @@
     "night.light.right_unresp": "Đèn phải không bật lên được.",
     "night.light.on_cam_msg": "Nhấn {monitor} hoặc Escape để quay lại cửa văn phòng và dùng đèn.",
 
-    "night.quick_controls": "Điều khiển ban đêm: {left} và {right} quay từng bước qua chính giữa tới các cửa, hoặc chuyển camera. {center} nhìn chính giữa hoặc đọc lại camera. {monitor} bật hoặc tắt màn hình camera. {door} đóng hoặc mở cửa bạn đang nhìn. Nhấn giữ {light} để bật đèn ở phía bạn đang nhìn, thả ra để tắt. Khi màn hình đang mở, các phím 1 đến 9, 0 và dấu trừ nhảy trực tiếp giữa các camera. {mute} tắt tiếng cuộc gọi, {transcript} đọc toàn bộ cuộc gọi, {hint} đưa gợi ý chiến thuật, {time} xem giờ, {power} xem pin, {status} tóm tắt, {describe} mô tả góc nhìn, {nose} bóp mũi Freddy, {repeat} đọc lại, Control im lặng, {pause} tạm dừng (hoặc Escape trong văn phòng), nơi bạn cũng có thể mở Trợ giúp và hướng dẫn.",
+    "night.quick_controls": "Điều khiển ban đêm: {left} và {right} quay từng bước qua chính giữa tới các cửa, hoặc chuyển camera. {center} nhìn chính giữa hoặc đọc lại camera. {monitor} bật hoặc tắt màn hình camera. {door} đóng hoặc mở cửa bạn đang nhìn. Nhấn giữ {light} để bật đèn ở phía bạn đang nhìn, thả ra để tắt. Khi màn hình đang mở, các phím 1 đến 9, 0 và dấu trừ nhảy trực tiếp giữa các camera. {mute} tắt tiếng cuộc gọi, {transcript} đọc toàn bộ cuộc gọi, {hint} đưa gợi ý chiến thuật, {time} xem giờ, {power} xem pin, {status} tóm tắt, {describe} mô tả góc nhìn, {nose} bóp mũi Freddy, {repeat} đọc lại, {pause} tạm dừng (hoặc Escape trong văn phòng), nơi bạn cũng có thể mở Trợ giúp và hướng dẫn.",
 
     "night.hint.power_out": "Gợi ý: đã hết điện. Cửa, đèn và màn hình không còn hoạt động nữa. Hãy chờ xem 6 giờ sáng có tới kịp trước khi Freddy tấn công không.",
     "night.hint.golden": "Gợi ý khẩn cấp: Golden Freddy đang ở trong văn phòng của bạn! Mở màn hình camera ngay lập tức bằng {monitor} để khiến hắn biến mất.",
@@ -518,11 +518,11 @@
     "help.controls": [
       "Phiên bản Windows này dùng trực tiếp NVDA (có hỗ trợ chữ nổi Braille và tự động chuyển sang SAPI nếu cần), giữ nguyên giọng nói và tốc độ trình đọc màn hình của bạn mà không đụng tới phím bổ trợ NVDA hay Shift.",
       "Mọi phím hành động ban đêm đều có thể tùy chỉnh trong Tùy chọn, Tùy chỉnh phím.",
-      "Trong menu, bàn phím: Mũi tên Lên và Xuống (hoặc W và S) di chuyển giữa các mục, Mũi tên Trái và Phải (hoặc A và D) thay đổi giá trị, Enter hoặc Phím Cách chọn, Escape quay lại, R đọc lại mục đang chọn, Control tắt tiếng đọc.",
+      "Trong menu, bàn phím: Mũi tên Lên và Xuống (hoặc W và S) di chuyển giữa các mục, Mũi tên Trái và Phải (hoặc A và D) thay đổi giá trị, Enter hoặc Phím Cách chọn, Escape quay lại và R đọc lại mục đang chọn.",
       "Trong menu, tay cầm (XInput): phím điều hướng D-Pad hoặc cần trái Lên và Xuống di chuyển giữa các mục, Trái và Phải thay đổi giá trị, A chọn, B quay lại, Y đọc lại mục đang chọn, X tắt tiếng đọc.",
       "Trong đêm, di chuyển và điều khiển văn phòng: {left} và {right} quay từng bước qua chính giữa sang cửa trái và cửa phải (hoặc chuyển camera khi màn hình đang mở). {center} nhìn thẳng về chính giữa (hoặc đọc lại camera hiện tại). {monitor} bật hoặc tắt màn hình camera (Escape cũng đóng màn hình khi đang mở). Bạn phải nhìn vào một cánh cửa để dùng nó: {door} đóng hoặc mở cửa đó, và nhấn giữ {light} bật đèn phía đó (thả ra để tắt).",
       "Nhảy trực tiếp tới camera (chỉ hàng phím số phía trên, khi màn hình đang mở): các phím 1 đến 9, 0 và dấu trừ nhảy giữa các camera 1A đến 7. Các phím này không mở màn hình khi đang ở trong văn phòng.",
-      "Thông tin và tiện ích, bàn phím: {time} đọc giờ, {power} đọc pin và mức tiêu thụ, {status} đọc tóm tắt đầy đủ, {describe} mô tả chi tiết góc nhìn văn phòng hoặc camera hiện tại, {hint} đưa gợi ý chiến thuật, {transcript} đọc toàn bộ nội dung cuộc gọi điện thoại của đêm hiện tại, {mute} tắt tiếng hoặc cúp cuộc gọi, {nose} bóp mũi Freddy, {repeat} đọc lại thông báo gần nhất, {help} đọc nhanh danh sách phím ban đêm mà không tạm dừng, Control tắt tiếng đọc, {pause} hoặc Escape tạm dừng (nơi bạn cũng có thể mở Trợ giúp và hướng dẫn).",
+      "Thông tin và tiện ích, bàn phím: {time} đọc giờ, {power} đọc pin và mức tiêu thụ, {status} đọc tóm tắt đầy đủ, {describe} mô tả chi tiết góc nhìn văn phòng hoặc camera hiện tại, {hint} đưa gợi ý chiến thuật, {transcript} đọc toàn bộ nội dung cuộc gọi điện thoại của đêm hiện tại, {mute} tắt tiếng hoặc cúp cuộc gọi, {nose} bóp mũi Freddy, {repeat} đọc lại thông báo gần nhất, {help} đọc nhanh danh sách phím ban đêm mà không tạm dừng, {pause} hoặc Escape tạm dừng (nơi bạn cũng có thể mở Trợ giúp và hướng dẫn).",
       "Trong đêm, tay cầm (XInput): D-Pad Trái và Phải hoặc cần trái quay từng bước qua chính giữa hoặc chuyển camera; A đóng hoặc mở cửa bạn đang nhìn; nhấn giữ X để bật đèn phía bạn đang nhìn (thả ra để tắt); Y bật hoặc tắt màn hình camera; B đóng màn hình hoặc nhìn về chính giữa; D-Pad Lên đọc giờ; D-Pad Xuống đọc pin; Back/View đọc tóm tắt; R3 mô tả khung cảnh; L3 tắt tiếng cuộc gọi; Start tạm dừng.",
       "Luôn kiểm tra tai nghe trước khi bắt đầu đêm trực: dùng mục Thử cảnh báo Foxy trong Tùy chọn để kiểm tra âm thanh nổi bên tai trái."
     ],

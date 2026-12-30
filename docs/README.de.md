@@ -33,7 +33,7 @@ Dieses Repository enthält keine Originaldateien des Spiels. Du benötigst deine
 
 ## Installation
 
-Lade `FNAF_Access_Windows_Installer.exe` aus [Release v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) herunter ([direkter Download](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)) und gehe dann wie folgt vor:
+Lade `FNAF_Access_Windows_Installer.exe` aus [Release v1.1](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.1) herunter ([direkter Download](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)) und gehe dann wie folgt vor:
 
 1. Starte `FNAF_Access_Windows_Installer.exe` und wähle deine Sprache (Englisch ist standardmäßig ausgewählt; 12 Sprachen sind alphabetisch aufgeführt).
 2. Das Installationsprogramm erkennt das Spiel automatisch im selben Ordner oder über Steam. Für portable Kopien an einem anderen Ort wähle die `.exe`-Datei aus oder füge den Pfad ein.
@@ -52,7 +52,7 @@ Wenn du das Spiel später verschiebst, verknüpfe es erneut unter **Optionen →
 | Bestätigen | `Enter` / `Leertaste` | `A` |
 | Zurück | `Escape` | `B` |
 | Wiederholen | `R` | `Y` |
-| Sprachausgabe stummschalten | `Steuerung` | `X` |
+| Sprachausgabe stummschalten | — | `X` |
 | Hilfe und Tutorials | `F1` | `Back` |
 
 ### Während der Nacht
@@ -76,13 +76,13 @@ NVDA-Zusatztasten (`Einfg`, `Feststelltaste`), `Umschalt` und `Steuerung` bleibe
 | Letzte Ansage wiederholen | `R` | — |
 | Schnellhilfe zur Steuerung | `F1` | — |
 | Pause (enthält Hilfe und Tutorials) | `P` (oder `Escape` im Büro) | `Start` |
-| Sprachausgabe stummschalten | `Steuerung` | — |
 
 ## Hinweise
 
 - Enthält ein **geführtes Schritt-für-Schritt-Tutorial** (ohne Game over, angehaltene Energie) und einen **Büro-Übungssimulator** mit eigenen Stereo-Tonsignalen.
 - Unter **Optionen** lassen sich Sprach-Engine (NVDA / SAPI), Lautstärke für Tonsignale, Vibration, Detailgrad, Untertitel, Sprache (12 Sprachen, Standard Englisch), Tastenbelegung sowie der Todesverlauf mit Tipps einsehen und anpassen.
 - Community-Übersetzungen befinden sich in `locales/*.json` (Arabisch, Chinesisch vereinfacht, Deutsch, Englisch, Französisch, Italienisch, Polnisch, Portugiesisch Brasilien, Russisch, Serbisch, neutrales Spanisch, Vietnamesisch) — siehe [TRANSLATING.md](../TRANSLATING.md), um eine Sprache hinzuzufügen oder zu verbessern.
+- Die Sprache des Mods lässt sich jederzeit unter **Optionen → Sprache** oder direkt im **Pausenmenü** während einer Nacht wechseln (12 Sprachen von A bis Z). Wenn du während einer Nacht zu einem anderen Programm wechselst (`Alt+Tab`), pausiert das Spiel automatisch über seine native Pause; wechsle zurück zum Spiel oder zu FNAF Access, um das Pausenmenü zu öffnen.
 - Die Untertitel der Telefonanrufe in den Nächten 1–5 starten nach dem Klingeln, bleiben bei Pausen synchron und können unter **Optionen → Sprachausgabe** oder im Pausenmenü umgeschaltet werden.
 - Das Öffnen des Monitors springt direkt zur Kameraansage (ohne den Vorsatz *„Monitor geöffnet“*) und nennt vorhandene Animatronics zuerst (z. B. *„Freddy, Bonnie und Chica auf der Showbühne, Kamera 1A“*).
 

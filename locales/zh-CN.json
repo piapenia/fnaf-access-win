@@ -46,7 +46,7 @@
 
     "app.window_title_night": "FNAF Access — 夜间模式",
 
-    "menu.hint_bar": "上/下：移动   左/右：更改   Enter/A：确认   Esc/B：返回   R：重复   Ctrl：静音",
+    "menu.hint_bar": "上/下：移动   左/右：更改   Enter/A：确认   Esc/B：返回   R：重复",
     "menu.yn.on": "开启",
     "menu.yn.off": "关闭",
     "menu.detail.minimal": "精简",
@@ -379,7 +379,7 @@
     "night.light.right_unresp": "右灯无法打开。",
     "night.light.on_cam_msg": "按 {monitor} 或 Escape 返回办公室门边以使用灯光。",
 
-    "night.quick_controls": "夜间按键：{left} 和 {right} 经由中央逐步转向左右门，或在打开监控器时切换监控。{center} 看向中央或重复当前监控。{monitor} 打开或关闭监控器。{door} 开关你正对着的门。按住 {light} 打开当前侧灯光，松开关闭。打开监控器时，数字键 1 到 9、0 和减号键可直接跳转监控。{mute} 将电话静音，{transcript} 朗读完整通话，{hint} 获取战术提示，{time} 查询时间，{power} 查询电量，{status} 状态摘要，{describe} 描述当前画面，{nose} 按响 Freddy 的鼻子，{repeat} 重复播报，Control 静音，{pause} 暂停（或在办公室按 Escape），在暂停菜单中也可以打开帮助与教程。",
+    "night.quick_controls": "夜间按键：{left} 和 {right} 经由中央逐步转向左右门，或在打开监控器时切换监控。{center} 看向中央或重复当前监控。{monitor} 打开或关闭监控器。{door} 开关你正对着的门。按住 {light} 打开当前侧灯光，松开关闭。打开监控器时，数字键 1 到 9、0 和减号键可直接跳转监控。{mute} 将电话静音，{transcript} 朗读完整通话，{hint} 获取战术提示，{time} 查询时间，{power} 查询电量，{status} 状态摘要，{describe} 描述当前画面，{nose} 按响 Freddy 的鼻子，{repeat} 重复播报，{pause} 暂停（或在办公室按 Escape），在暂停菜单中也可以打开帮助与教程。",
 
     "night.hint.power_out": "提示：电量已耗尽。门、灯光和监控器都已失灵。耐心等待，看凌晨 6 点能否在 Freddy 袭击前到来。",
     "night.hint.golden": "紧急提示：Golden Freddy 就在你的办公室里！立刻按 {monitor} 打开监控器让他消失。",
@@ -518,11 +518,11 @@
     "help.controls": [
       "本 Windows 版直接支持 NVDA（支持盲文显示器，并可自动回退至 SAPI 5），沿用你自己的读屏语音和语速，不会占用 NVDA 修饰键或 Shift 键。",
       "所有夜间操作按键都可以在“选项”中的“自定义按键”里修改。",
-      "菜单中的键盘操作：上下方向键（或 W 和 S）移动选项，左右方向键（或 A 和 D）更改数值，Enter 或空格键确认，Escape 返回，R 重复当前项，Control 静音。",
+      "菜单中的键盘操作：上下方向键（或 W 和 S）移动选项，左右方向键（或 A 和 D）更改数值，Enter 或空格键确认，Escape 返回，R 重复当前项。",
       "菜单中的手柄操作（XInput）：方向键或左摇杆上下移动选项，左右更改数值，A 确认，B 返回，Y 重复当前项，X 静音。",
       "夜间的移动与办公室操作：{left} 和 {right} 经由中央逐步转向左门和右门（或在打开监控器时切换监控）。{center} 直接看向中央（或重复当前监控）。{monitor} 打开或关闭监控器（打开时按 Escape 也可关闭）。操作某扇门前必须先看向它：{door} 开关该门，按住 {light} 打开该侧灯光（松开即关）。",
       "直接跳转监控（仅限主键盘顶排数字键，且需先打开监控器）：数字键 1 到 9、0 和减号键可在监控 1A 至 7 之间直接切换。在办公室中按下不会自动打开监控器。",
-      "信息查询与实用键盘按键：{time} 播报时间，{power} 播报电量和耗电，{status} 朗读完整状态摘要，{describe} 详细描述当前办公室视角或监控画面，{hint} 提供战术指导提示，{transcript} 朗读当前夜晚的完整电话记录，{mute} 静音或挂断电话，{nose} 按响 Freddy 的鼻子，{repeat} 重复上一条播报，{help} 不暂停快速朗读夜间按键，Control 静音，{pause} 或 Escape 暂停（在暂停菜单中也可打开帮助与教程）。",
+      "信息查询与实用键盘按键：{time} 播报时间，{power} 播报电量和耗电，{status} 朗读完整状态摘要，{describe} 详细描述当前办公室视角或监控画面，{hint} 提供战术指导提示，{transcript} 朗读当前夜晚的完整电话记录，{mute} 静音或挂断电话，{nose} 按响 Freddy 的鼻子，{repeat} 重复上一条播报，{help} 不暂停快速朗读夜间按键，{pause} 或 Escape 暂停（在暂停菜单中也可打开帮助与教程）。",
       "夜间的手柄操作（XInput）：方向键左右或左摇杆经由中央逐步转向或切换监控；A 开关正对的门；按住 X 打开正对侧的灯光（松开即关）；Y 开关监控器；B 关闭监控器或回正视角；方向键上播报时间；方向键下播报电量；Back/View 朗读摘要；R3 描述当前画面；L3 静音电话；Start 暂停。",
       "开始夜晚前请务必检查耳机：在“选项”中使用“测试 Foxy 警报”确认左耳立体声定位正常。"
     ],

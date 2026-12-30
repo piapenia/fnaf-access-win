@@ -46,7 +46,7 @@
 
     "app.window_title_night": "FNAF Access — Night Mode",
 
-    "menu.hint_bar": "Up/Down: move   Left/Right: change   Enter/A: select   Esc/B: back   R: repeat   Ctrl: silence",
+    "menu.hint_bar": "Up/Down: move   Left/Right: change   Enter/A: select   Esc/B: back   R: repeat",
     "menu.yn.on": "on",
     "menu.yn.off": "off",
     "menu.detail.minimal": "minimal",
@@ -379,7 +379,7 @@
     "night.light.right_unresp": "The right light won't turn on.",
     "night.light.on_cam_msg": "Press {monitor} or Escape to return to the office doors and use the lights.",
 
-    "night.quick_controls": "Night controls: {left} and {right} turn step by step through the center to the doors, or switch cameras. {center} looks center or repeats the camera. {monitor} toggles the camera monitor. {door} opens or closes the door you are looking at. Hold {light} to turn on the light on the side you are looking at, release to turn it off. When the monitor is open, keys 1 through 9, 0 and minus jump between cameras. {mute} mutes the call, {transcript} reads the full call, {hint} gives a tactical hint, {time} time, {power} power, {status} summary, {describe} describe view, {nose} honk Freddy's nose, {repeat} repeat, Control silence, {pause} pause (or Escape in the office), where you can also open Help and tutorials.",
+    "night.quick_controls": "Night controls: {left} and {right} turn step by step through the center to the doors, or switch cameras. {center} looks center or repeats the camera. {monitor} toggles the camera monitor. {door} opens or closes the door you are looking at. Hold {light} to turn on the light on the side you are looking at, release to turn it off. When the monitor is open, keys 1 through 9, 0 and minus jump between cameras. {mute} mutes the call, {transcript} reads the full call, {hint} gives a tactical hint, {time} time, {power} power, {status} summary, {describe} describe view, {nose} honk Freddy's nose, {repeat} repeat, {pause} pause (or Escape in the office), where you can also open Help and tutorials.",
 
     "night.hint.power_out": "Hint: the power is out. Doors, lights and monitor no longer respond. Wait and see if 6 AM arrives before Freddy attacks.",
     "night.hint.golden": "Urgent hint: Golden Freddy is in your office! Open the monitor right now with {monitor} to make him disappear.",
@@ -518,11 +518,11 @@
     "help.controls": [
       "This Windows version uses NVDA directly (with Braille support and automatic SAPI fallback), keeping your screen reader voice and speed without touching NVDA modifier keys or Shift.",
       "Every night action key can be customized in Options, Customize keys.",
-      "In menus, keyboard: Up and Down arrows (or W and S) move through items, Left and Right arrows (or A and D) change values, Enter or Space selects, Escape goes back, R repeats the focused item, Control silences speech.",
+      "In menus, keyboard: Up and Down arrows (or W and S) move through items, Left and Right arrows (or A and D) change values, Enter or Space selects, Escape goes back, and R repeats the focused item.",
       "In menus, joystick (XInput): D-Pad or left stick Up and Down moves through items, Left and Right changes values, A selects, B goes back, Y repeats the focused item, X silences speech.",
       "During the night, movement and office controls: {left} and {right} turn step by step through the center to the left and right doors (or switch cameras when the monitor is open). {center} looks directly at the center (or repeats the current camera). {monitor} toggles the camera monitor (Escape also closes it when open). You must look at a door to use it: {door} opens or closes that door, and holding {light} turns on that side's light (release to turn it off).",
       "Direct camera jumps (top row only, when the monitor is open): keys 1 through 9, 0 and minus jump between cameras 1A through 7. They do not open the monitor from the office.",
-      "Info and utility, keyboard: {time} tells the hour, {power} tells power and usage, {status} reads the full summary, {describe} describes the current office view or camera in detail, {hint} gives a tactical coach hint, {transcript} reads the complete phone call transcript for the current night, {mute} mutes or hangs up the phone call, {nose} honks Freddy's nose, {repeat} repeats the last announcement, {help} reads a quick list of night keys without pausing, Control silences speech, {pause} or Escape pauses (where you can also open Help and tutorials).",
+      "Info and utility, keyboard: {time} tells the hour, {power} tells power and usage, {status} reads the full summary, {describe} describes the current office view or camera in detail, {hint} gives a tactical coach hint, {transcript} reads the complete phone call transcript for the current night, {mute} mutes or hangs up the phone call, {nose} honks Freddy's nose, {repeat} repeats the last announcement, {help} reads a quick list of night keys without pausing, {pause} or Escape pauses (where you can also open Help and tutorials).",
       "During the night, joystick (XInput): D-Pad Left and Right or left stick turn step by step through the center or switch cameras; A toggles the door you are facing; hold X to turn on the light on the side you are facing (release to turn it off); Y toggles the monitor; B closes the monitor or centers view; D-Pad Up tells the hour; D-Pad Down tells power; Back/View reads summary; R3 describes the scene; L3 mutes the call; Start pauses.",
       "Always check your headphones before starting a night: use Test Foxy alert in Options to verify left-ear stereo panning."
     ],

@@ -33,7 +33,7 @@ Este repositorio no incluye archivos originales del juego. Necesitas tu propia c
 
 ## Instalación
 
-Descarga `FNAF_Access_Windows_Installer.exe` desde el [Release v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) ([descarga directa](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)):
+Descarga `FNAF_Access_Windows_Installer.exe` desde el [Release v1.1](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.1) ([descarga directa](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)):
 
 1. Abre `FNAF_Access_Windows_Installer.exe` y elige el idioma (el inglés viene predeterminado; los 12 idiomas están ordenados alfabéticamente).
 2. El instalador busca el juego automáticamente en la misma carpeta o en Steam. Si usas una versión portable en otra ubicación, elige el archivo `.exe` o pega la ruta.
@@ -52,7 +52,7 @@ Si después mueves el juego de carpeta, puedes volver a vincularlo desde **Opcio
 | Aceptar | `Enter` / `Espacio` | `A` |
 | Volver | `Escape` | `B` |
 | Repetir | `R` | `Y` |
-| Silenciar la voz | `Control` | `X` |
+| Silenciar la voz | — | `X` |
 | Ayuda y tutoriales | `F1` | `Back` |
 
 ### Durante la noche
@@ -76,13 +76,13 @@ No interfiere con las teclas de NVDA (`Insert`, `Bloq Mayús`), `Shift` ni `Cont
 | Repetir último aviso | `R` | — |
 | Recordatorio rápido de teclas | `F1` | — |
 | Pausa (incluye Ayuda y tutoriales) | `P` (o `Escape` en la oficina) | `Start` |
-| Silenciar la voz | `Control` | — |
 
 ## Detalles útiles
 
 - Incluye un **Tutorial guiado paso a paso** (sin perder ni gastar batería) y una **Práctica de oficina** con sonidos estéreo propios.
 - En **Opciones** puedes ajustar motor de voz (NVDA / SAPI), volumen de avisos, vibración, nivel de detalle, subtítulos, idioma (12 idiomas, inglés predeterminado), teclas y ver el historial de muertes con consejos.
 - Las traducciones de la comunidad están en `locales/*.json` (alemán, árabe, chino simplificado, español neutro, francés, inglés, italiano, polaco, portugués de Brasil, ruso, serbio y vietnamita). Consulta [TRANSLATING.md](TRANSLATING.md) para agregar o mejorar un idioma.
+- Puedes cambiar el idioma del mod en cualquier momento desde **Opciones → Idioma** o directamente desde el **menú de pausa** en plena partida (12 idiomas ordenados de la A a la Z). Además, cambiar a otro programa (`Alt+Tab`) durante una noche la pausa automáticamente mediante la pausa nativa del juego; vuelve al juego o a la ventana de FNAF Access para abrir el menú de pausa.
 - Las llamadas de las noches 1 a 5 tienen subtítulos sincronizados con la voz (comienzan después de los tonos), se pausan con el juego y se activan o desactivan en **Opciones → Narración** o desde pausa.
 - Al abrir el monitor anuncia directamente la cámara actual (sin decir *"Monitor abierto"*) y si hay animatrónicos los nombra primero (por ejemplo: *"Freddy, Bonnie y Chica en el escenario, cámara 1A"*).
 

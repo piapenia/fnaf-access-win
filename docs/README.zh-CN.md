@@ -33,7 +33,7 @@
 
 ## 安装步骤
 
-从 [Release v1.0](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.0) 下载 `FNAF_Access_Windows_Installer.exe`（[直接下载](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)），然后：
+从 [Release v1.1](https://github.com/piapenia/fnaf-access-win/releases/tag/v1.1) 下载 `FNAF_Access_Windows_Installer.exe`（[直接下载](https://github.com/piapenia/fnaf-access-win/releases/latest/download/FNAF_Access_Windows_Installer.exe)），然后：
 
 1. 运行 `FNAF_Access_Windows_Installer.exe` 并选择你的语言（默认选中英语；共 12 种语言按字母顺序排列）。
 2. 安装程序会自动在当前文件夹或 Steam 中检测游戏。如果你的绿色便携版放在其他位置，请选择 `.exe` 文件或粘贴路径。
@@ -52,7 +52,7 @@
 | 确认 | `Enter` / `空格键` | `A` |
 | 返回 | `Escape` | `B` |
 | 重复朗读 | `R` | `Y` |
-| 静音（停止朗读） | `Control` | `X` |
+| 静音（停止朗读） | — | `X` |
 | 帮助与教程 | `F1` | `Back` |
 
 ### 夜间游玩
@@ -76,13 +76,13 @@ NVDA 修饰键（`Insert`、`Caps Lock`）、`Shift` 和 `Control` 均保持原�
 | 重复上一条播报 | `R` | — |
 | 快速按键帮助 | `F1` | — |
 | 暂停（内含“帮助与教程”） | `P`（或在办公室按 `Escape`） | `Start` |
-| 静音（停止朗读） | `Control` | — |
 
 ## 补充说明
 
 - 内置**分步引导教程**（不会死亡、电量冻结）以及带有专属立体声提示音的**办公室练习模拟器**。
 - **选项**支持设置语音引擎（NVDA / SAPI）、提示音量、手柄震动、详细程度、通话字幕、语言（12 种语言，默认英语）、自定义按键，以及附带生存技巧的死亡记录。
 - 社区翻译文件位于 `locales/*.json`（阿拉伯语、简体中文、英语、法语、德语、意大利语、波兰语、巴西葡萄牙语、俄语、塞尔维亚语、中性西班牙语、越南语）——如需新增或改进翻译，请参阅 [TRANSLATING.md](../TRANSLATING.md)。
+- 你可以随时在 **选项 → 语言** 或游戏内的**暂停菜单**中切换模组语言（12 种语言按 A–Z 排列）。夜间切换到其他程序（`Alt+Tab`）会通过游戏原生暂停自动暂停进度；切回游戏或 FNAF Access 窗口即可进入暂停菜单。
 - 第 1 至 5 夜的电话通话字幕会在铃声结束后同步开始，暂停时保持同步，可在 **选项 → 播报设置** 或暂停菜单中开关。
 - 打开监控器后会直接播报当前监控画面（不再加“监控器已打开”前缀），并优先播报机械玩偶名称（例如：*“Freddy、Bonnie 和 Chica 在主舞台，监控 1A”*）。
 

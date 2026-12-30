@@ -1,4 +1,5 @@
 #include "speech.h"
+#include "prefs.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -7,8 +8,13 @@
 #include <objbase.h>
 #include <sapi.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <cwctype>
+#include <future>
+#include <mutex>
+#include <utility>
 
 namespace fa {
 
@@ -26,13 +32,18 @@ std::wstring SpeechBackend::utf8ToWide(const std::string& s) {
     return out;
 }
 
+size_t SpeechBackend::countUtf8Codepoints(const std::string& s) {
+    size_t count = 0;
+    for (unsigned char b : s) {
+        if ((b & 0xC0u) != 0x80u) {
+            ++count;
+        }
+    }
+    return count;
+}
+
 static std::wstring exeDir() {
-    wchar_t buf[MAX_PATH] = {};
-    DWORD len = GetModuleFileNameW(nullptr, buf, MAX_PATH);
-    if (len == 0) return L".";
-    std::wstring p(buf, len);
-    size_t pos = p.find_last_of(L"\\/");
-    return pos == std::wstring::npos ? L"." : p.substr(0, pos);
+    return getExecutableDirWide();
 }
 
 static HMODULE loadBesideExe(const wchar_t* dllName) {
@@ -42,37 +53,236 @@ static HMODULE loadBesideExe(const wchar_t* dllName) {
     return LoadLibraryW(dllName);
 }
 
+struct PinnedTolkApi {
+    HMODULE mod = nullptr;
+    void (*load)() = nullptr;
+    void (*unload)() = nullptr;
+    void (*trySAPI)(bool) = nullptr;
+    void (*preferSAPI)(bool) = nullptr;
+    bool (*output)(const wchar_t*, bool) = nullptr;
+    bool (*braille)(const wchar_t*) = nullptr;
+    bool (*silence)() = nullptr;
+    bool (*isSpeaking)() = nullptr;
+    const wchar_t* (*detect)() = nullptr;
+    bool ready = false;
+};
+
+// Pin tolk.dll once for the lifetime of the process: static-Prism builds of tolk.dll spawn
+// background WinRT/COM worker threads during Tolk_Load() that crash if Tolk_Unload()/FreeLibrary()
+// and Tolk_Load() are cycled at runtime (e.g. when toggling Voice Engine in Options).
+static const PinnedTolkApi& getPinnedTolk() {
+    static PinnedTolkApi sApi;
+    static std::once_flag sOnce;
+    std::call_once(sOnce, []() {
+        HMODULE t = loadBesideExe(L"tolk.dll");
+        if (!t) return;
+        sApi.load = reinterpret_cast<decltype(sApi.load)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Load")));
+        sApi.unload = reinterpret_cast<decltype(sApi.unload)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Unload")));
+        sApi.trySAPI = reinterpret_cast<decltype(sApi.trySAPI)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_TrySAPI")));
+        sApi.preferSAPI = reinterpret_cast<decltype(sApi.preferSAPI)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_PreferSAPI")));
+        sApi.output = reinterpret_cast<decltype(sApi.output)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Output")));
+        sApi.braille = reinterpret_cast<decltype(sApi.braille)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Braille")));
+        sApi.silence = reinterpret_cast<decltype(sApi.silence)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Silence")));
+        sApi.isSpeaking = reinterpret_cast<decltype(sApi.isSpeaking)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_IsSpeaking")));
+        sApi.detect = reinterpret_cast<decltype(sApi.detect)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_DetectScreenReader")));
+        if (sApi.load && sApi.output && sApi.silence) {
+            // Keep Tolk dedicated to real screen readers (NVDA, JAWS, Narrator, etc.); when no screen reader
+            // is active, our own lazy ISpVoice fallback speaks while honoring user SAPI rate & volume sliders.
+            if (sApi.trySAPI) sApi.trySAPI(false);
+            if (sApi.preferSAPI) sApi.preferSAPI(false);
+            sApi.load();
+            sApi.mod = t;
+            sApi.ready = true;
+        } else {
+            FreeLibrary(t);
+            sApi = PinnedTolkApi{};
+        }
+    });
+    return sApi;
+}
+
 SpeechBackend::SpeechBackend() = default;
 
 SpeechBackend::~SpeechBackend() {
     shutdown();
 }
 
-bool SpeechBackend::init(bool preferTolk) {
-    shutdown();
+void SpeechBackend::ensureWorker() {
+    if (worker_.joinable()) return;
+    wakeEvent_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    quitWorker_ = false;
+    worker_ = std::thread([this]() { workerMain(); });
+}
 
-    // 1. Try direct NVDA Controller Client x64 when NVDA is actually running.
-    //    (We also support Tolk for multi-screen-reader compatibility.)
-    if (preferTolk) {
-        HMODULE t = loadBesideExe(L"tolk.dll");
-        if (t) {
-            tolkLoad_ = reinterpret_cast<decltype(tolkLoad_)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Load")));
-            tolkUnload_ = reinterpret_cast<decltype(tolkUnload_)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Unload")));
-            tolkTrySAPI_ = reinterpret_cast<decltype(tolkTrySAPI_)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_TrySAPI")));
-            tolkPreferSAPI_ = reinterpret_cast<decltype(tolkPreferSAPI_)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_PreferSAPI")));
-            tolkOutput_ = reinterpret_cast<decltype(tolkOutput_)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Output")));
-            tolkBraille_ = reinterpret_cast<decltype(tolkBraille_)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Braille")));
-            tolkSilence_ = reinterpret_cast<decltype(tolkSilence_)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_Silence")));
-            tolkDetect_ = reinterpret_cast<decltype(tolkDetect_)>(reinterpret_cast<void*>(GetProcAddress(t, "Tolk_DetectScreenReader")));
-            if (tolkLoad_ && tolkOutput_ && tolkSilence_) {
-                if (tolkTrySAPI_) tolkTrySAPI_(true);
-                if (tolkPreferSAPI_) tolkPreferSAPI_(false);
-                tolkLoad_();
-                tolkModule_ = t;
-                kind_ = BackendKind::Tolk;
-                return true;
+void SpeechBackend::stopWorker() {
+    if (!worker_.joinable()) return;
+    {
+        std::lock_guard<std::mutex> lk(jobMutex_);
+        quitWorker_ = true;
+    }
+    if (wakeEvent_) SetEvent(static_cast<HANDLE>(wakeEvent_));
+    worker_.join();
+    if (wakeEvent_) {
+        CloseHandle(static_cast<HANDLE>(wakeEvent_));
+        wakeEvent_ = nullptr;
+    }
+}
+
+void SpeechBackend::workerMain() {
+    HANDLE wake = static_cast<HANDLE>(wakeEvent_);
+    for (;;) {
+        Job job;
+        bool quit = false;
+        {
+            std::lock_guard<std::mutex> lk(jobMutex_);
+            if (!jobs_.empty()) {
+                job = std::move(jobs_.front());
+                jobs_.pop_front();
+            } else {
+                quit = quitWorker_;
             }
-            FreeLibrary(t);
+        }
+        if (job.run) {
+            job.run();
+            continue;
+        }
+        if (quit) return;
+        // Pump messages on this dedicated single-threaded COM apartment for SAPI 5.
+        MsgWaitForMultipleObjects(1, &wake, FALSE, INFINITE, QS_ALLINPUT);
+        MSG msg{};
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}
+
+void SpeechBackend::post(bool speech, bool dropPendingSpeech, std::function<void()> fn) {
+    {
+        std::lock_guard<std::mutex> lk(jobMutex_);
+        if (dropPendingSpeech) {
+            for (auto it = jobs_.begin(); it != jobs_.end();) {
+                it = it->speech ? jobs_.erase(it) : (it + 1);
+            }
+        }
+        jobs_.push_back(Job{speech, std::move(fn)});
+    }
+    if (wakeEvent_) SetEvent(static_cast<HANDLE>(wakeEvent_));
+}
+
+void SpeechBackend::runSync(std::function<void()> fn) {
+    std::promise<void> done;
+    auto finished = done.get_future();
+    post(false, false, [&]() {
+        fn();
+        done.set_value();
+    });
+    finished.wait();
+}
+
+bool SpeechBackend::init(bool preferTolk) {
+    ensureWorker();
+    bool ok = false;
+    runSync([&]() { ok = initNow(preferTolk); });
+    return ok;
+}
+
+bool SpeechBackend::initWithMode(int mode) {
+    if (mode != 1) {
+        return init(true);
+    }
+    ensureWorker();
+    bool ok = false;
+    runSync([&]() {
+        shutdownNow();
+        if (ensureSapiVoiceNow()) {
+            kind_.store(BackendKind::Sapi5);
+            ok = true;
+        } else {
+            ok = initNow(true);
+        }
+    });
+    return ok;
+}
+
+bool SpeechBackend::ensureSapiVoice() {
+    ensureWorker();
+    bool ok = false;
+    runSync([&]() { ok = ensureSapiVoiceNow(); });
+    return ok;
+}
+
+void SpeechBackend::applySapiSettings(float rate, float volume) {
+    if (worker_.joinable()) {
+        post(false, false, [this, rate, volume]() { applySapiSettingsNow(rate, volume); });
+    } else {
+        applySapiSettingsNow(rate, volume);
+    }
+}
+
+void SpeechBackend::shutdown() {
+    if (!worker_.joinable()) {
+        shutdownNow();
+        return;
+    }
+    runSync([this]() { shutdownNow(); });
+    stopWorker();
+}
+
+bool SpeechBackend::speak(const std::string& utf8Text, bool interrupt) {
+    if (utf8Text.empty() || kind_.load() == BackendKind::None || !worker_.joinable()) return false;
+    std::wstring w = utf8ToWide(utf8Text);
+    if (w.empty()) return false;
+    post(true, interrupt, [this, w = std::move(w), interrupt]() { speakNow(w, interrupt); });
+    return true;
+}
+
+bool SpeechBackend::braille(const std::string& utf8Text) {
+    if (utf8Text.empty() || kind_.load() == BackendKind::None || !worker_.joinable()) return false;
+    std::wstring w = utf8ToWide(utf8Text);
+    if (w.empty()) return false;
+    post(false, false, [this, w = std::move(w)]() { brailleNow(w); });
+    return true;
+}
+
+void SpeechBackend::stop() {
+    if (!worker_.joinable()) return;
+    post(true, true, [this]() { stopNow(); });
+}
+
+bool SpeechBackend::isNvdaRunning() {
+    if (!worker_.joinable()) return false;
+    bool running = false;
+    runSync([&]() { running = isNvdaRunningNow(); });
+    return running;
+}
+
+std::string SpeechBackend::name() {
+    if (!worker_.joinable()) return "none";
+    std::string n;
+    runSync([&]() { n = nameNow(); });
+    return n;
+}
+
+bool SpeechBackend::initNow(bool preferTolk) {
+    shutdownNow();
+
+    // 1. Try Tolk (multi-screen-reader support: NVDA, JAWS, Narrator, etc., pinned process-wide).
+    if (preferTolk) {
+        const PinnedTolkApi& t = getPinnedTolk();
+        if (t.ready) {
+            tolkModule_ = t.mod;
+            tolkLoad_ = t.load;
+            tolkUnload_ = t.unload;
+            tolkTrySAPI_ = t.trySAPI;
+            tolkPreferSAPI_ = t.preferSAPI;
+            tolkOutput_ = t.output;
+            tolkBraille_ = t.braille;
+            tolkSilence_ = t.silence;
+            tolkIsSpeaking_ = t.isSpeaking;
+            tolkDetect_ = t.detect;
+            kind_.store(BackendKind::Tolk);
+            return true;
         }
     }
 
@@ -86,7 +296,7 @@ bool SpeechBackend::init(bool preferTolk) {
         if (nvdaTest_ && nvdaSpeak_ && nvdaCancel_) {
             nvdaModule_ = n;
             if (nvdaTest_() == 0) {
-                kind_ = BackendKind::NvdaDirect;
+                kind_.store(BackendKind::NvdaDirect);
                 return true;
             }
         } else {
@@ -95,44 +305,40 @@ bool SpeechBackend::init(bool preferTolk) {
     }
 
     // 3. Fallback to Windows SAPI 5.
+    if (ensureSapiVoiceNow()) {
+        kind_.store(BackendKind::Sapi5);
+        return true;
+    }
+
+    return kind_.load() != BackendKind::None;
+}
+
+bool SpeechBackend::ensureSapiVoiceNow() {
+    if (sapiVoice_) return true;
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (SUCCEEDED(hr) || hr == S_FALSE) {
-        comInitialized_ = SUCCEEDED(hr);
+        if (!comInitialized_ && SUCCEEDED(hr)) {
+            comInitialized_ = true;
+        }
     }
     ISpVoice* voice = nullptr;
     hr = CoCreateInstance(CLSID_SpVoice, nullptr, CLSCTX_ALL, IID_ISpVoice, reinterpret_cast<void**>(&voice));
     if (SUCCEEDED(hr) && voice) {
         sapiVoice_ = voice;
-        kind_ = BackendKind::Sapi5;
-        applySapiSettings(sapiRate_, sapiVolume_);
+        sapiReady_.store(true);
+        applySapiSettingsNow(sapiRate_, sapiVolume_);
         return true;
     }
-
-    return kind_ != BackendKind::None;
+    return false;
 }
 
-bool SpeechBackend::initWithMode(int mode) {
-    if (mode != 1) {
-        return init(true);
-    }
-    shutdown();
-    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (SUCCEEDED(hr) || hr == S_FALSE) {
-        comInitialized_ = SUCCEEDED(hr);
-    }
-    ISpVoice* voice = nullptr;
-    hr = CoCreateInstance(CLSID_SpVoice, nullptr, CLSCTX_ALL, IID_ISpVoice, reinterpret_cast<void**>(&voice));
-    if (SUCCEEDED(hr) && voice) {
-        sapiVoice_ = voice;
-        kind_ = BackendKind::Sapi5;
-        applySapiSettings(sapiRate_, sapiVolume_);
-        return true;
-    }
-    // Fallback to auto mode if SAPI 5 isn't available.
-    return init(true);
+bool SpeechBackend::speakViaSapiNow(const std::wstring& w, bool interrupt) {
+    if (!ensureSapiVoiceNow()) return false;
+    DWORD flags = SPF_ASYNC | (interrupt ? SPF_PURGEBEFORESPEAK : 0);
+    return SUCCEEDED(static_cast<ISpVoice*>(sapiVoice_)->Speak(w.c_str(), flags, nullptr));
 }
 
-void SpeechBackend::applySapiSettings(float rate, float volume) {
+void SpeechBackend::applySapiSettingsNow(float rate, float volume) {
     if (rate < 0.5f) rate = 0.5f;
     if (rate > 2.5f) rate = 2.5f;
     if (volume < 0.0f) volume = 0.0f;
@@ -149,19 +355,19 @@ void SpeechBackend::applySapiSettings(float rate, float volume) {
     static_cast<ISpVoice*>(sapiVoice_)->SetVolume(sapiVol);
 }
 
-void SpeechBackend::shutdown() {
+void SpeechBackend::shutdownNow() {
+    if (sapiVoice_) {
+        static_cast<ISpVoice*>(sapiVoice_)->Release();
+        sapiVoice_ = nullptr;
+    }
+    sapiReady_.store(false);
     if (tolkModule_) {
-        if (tolkUnload_) tolkUnload_();
-        FreeLibrary(static_cast<HMODULE>(tolkModule_));
+        // Keep tolk.dll pinned across engine switches (do not call Tolk_Unload/FreeLibrary).
         tolkModule_ = nullptr;
     }
     if (nvdaModule_) {
         FreeLibrary(static_cast<HMODULE>(nvdaModule_));
         nvdaModule_ = nullptr;
-    }
-    if (sapiVoice_) {
-        static_cast<ISpVoice*>(sapiVoice_)->Release();
-        sapiVoice_ = nullptr;
     }
     if (comInitialized_) {
         CoUninitialize();
@@ -174,27 +380,30 @@ void SpeechBackend::shutdown() {
     tolkOutput_ = nullptr;
     tolkBraille_ = nullptr;
     tolkSilence_ = nullptr;
+    tolkIsSpeaking_ = nullptr;
     tolkDetect_ = nullptr;
     nvdaTest_ = nullptr;
     nvdaSpeak_ = nullptr;
     nvdaBraille_ = nullptr;
     nvdaCancel_ = nullptr;
-    kind_ = BackendKind::None;
+    kind_.store(BackendKind::None);
 }
 
-bool SpeechBackend::isNvdaRunning() const {
+bool SpeechBackend::isNvdaRunningNow() const {
     if (nvdaTest_) {
         return nvdaTest_() == 0;
     }
     if (tolkDetect_) {
         const wchar_t* sr = tolkDetect_();
-        return sr && std::wcscmp(sr, L"NVDA") == 0;
+        if (sr && (_wcsicmp(sr, L"NVDA") == 0 || std::wcsstr(sr, L"NVDA") != nullptr)) {
+            return true;
+        }
     }
     return false;
 }
 
-std::string SpeechBackend::name() const {
-    switch (kind_) {
+std::string SpeechBackend::nameNow() const {
+    switch (kind_.load()) {
     case BackendKind::Tolk: {
         if (tolkDetect_) {
             const wchar_t* sr = tolkDetect_();
@@ -207,7 +416,7 @@ std::string SpeechBackend::name() const {
                 }
             }
         }
-        return "Tolk";
+        return sapiVoice_ ? "Tolk (Windows SAPI 5 fallback)" : "Tolk";
     }
     case BackendKind::NvdaDirect:
         return "NVDA Controller Client x64";
@@ -219,54 +428,59 @@ std::string SpeechBackend::name() const {
     }
 }
 
-bool SpeechBackend::speak(const std::string& utf8Text, bool interrupt) {
-    if (utf8Text.empty()) return false;
-    std::wstring w = utf8ToWide(utf8Text);
-    if (w.empty()) return false;
-
-    if (kind_ == BackendKind::Tolk && tolkOutput_) {
-        return tolkOutput_(w.c_str(), interrupt);
+bool SpeechBackend::speakNow(const std::wstring& w, bool interrupt) {
+    BackendKind k = kind_.load();
+    if (k == BackendKind::Tolk && tolkOutput_) {
+        const wchar_t* sr = tolkDetect_ ? tolkDetect_() : nullptr;
+        if (sr && sr[0]) {
+            if (interrupt && sapiVoice_) {
+                static_cast<ISpVoice*>(sapiVoice_)->Speak(L"", SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
+            }
+            if (tolkOutput_(w.c_str(), interrupt)) {
+                return true;
+            }
+        }
+        return speakViaSapiNow(w, interrupt);
     }
-    if (kind_ == BackendKind::NvdaDirect && nvdaSpeak_) {
+    if (k == BackendKind::NvdaDirect && nvdaSpeak_) {
         if (nvdaTest_ && nvdaTest_() == 0) {
+            if (interrupt && sapiVoice_) {
+                static_cast<ISpVoice*>(sapiVoice_)->Speak(L"", SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
+            }
             if (interrupt && nvdaCancel_) nvdaCancel_();
-            nvdaSpeak_(w.c_str());
-            if (nvdaBraille_) nvdaBraille_(w.c_str());
-            return true;
+            if (nvdaSpeak_(w.c_str()) == 0) {
+                if (nvdaBraille_) nvdaBraille_(w.c_str());
+                return true;
+            }
         }
-        // Fallback if NVDA stopped mid-session
-        if (sapiVoice_) {
-            DWORD flags = SPF_ASYNC | (interrupt ? SPF_PURGEBEFORESPEAK : 0);
-            return SUCCEEDED(static_cast<ISpVoice*>(sapiVoice_)->Speak(w.c_str(), flags, nullptr));
-        }
-        return false;
+        // Lazy SAPI 5 fallback if NVDA closed or is restarting mid-session.
+        return speakViaSapiNow(w, interrupt);
     }
-    if (kind_ == BackendKind::Sapi5 && sapiVoice_) {
-        DWORD flags = SPF_ASYNC | (interrupt ? SPF_PURGEBEFORESPEAK : 0);
-        return SUCCEEDED(static_cast<ISpVoice*>(sapiVoice_)->Speak(w.c_str(), flags, nullptr));
+    if (k == BackendKind::Sapi5) {
+        return speakViaSapiNow(w, interrupt);
     }
     return false;
 }
 
-bool SpeechBackend::braille(const std::string& utf8Text) {
-    if (utf8Text.empty()) return false;
-    std::wstring w = utf8ToWide(utf8Text);
-    if (w.empty()) return false;
-    if (kind_ == BackendKind::Tolk && tolkBraille_) {
+bool SpeechBackend::brailleNow(const std::wstring& w) {
+    BackendKind k = kind_.load();
+    if (k == BackendKind::Tolk && tolkBraille_) {
         return tolkBraille_(w.c_str());
     }
-    if (kind_ == BackendKind::NvdaDirect && nvdaBraille_ && nvdaTest_ && nvdaTest_() == 0) {
+    if (k == BackendKind::NvdaDirect && nvdaBraille_ && nvdaTest_ && nvdaTest_() == 0) {
         return nvdaBraille_(w.c_str()) == 0;
     }
     return false;
 }
 
-void SpeechBackend::stop() {
-    if (kind_ == BackendKind::Tolk && tolkSilence_) {
+void SpeechBackend::stopNow() {
+    BackendKind k = kind_.load();
+    if (k == BackendKind::Tolk && tolkSilence_) {
         tolkSilence_();
-    } else if (kind_ == BackendKind::NvdaDirect && nvdaCancel_ && nvdaTest_ && nvdaTest_() == 0) {
+    } else if (k == BackendKind::NvdaDirect && nvdaCancel_ && nvdaTest_ && nvdaTest_() == 0) {
         nvdaCancel_();
-    } else if (kind_ == BackendKind::Sapi5 && sapiVoice_) {
+    }
+    if (sapiVoice_) {
         static_cast<ISpVoice*>(sapiVoice_)->Speak(L"", SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
     }
 }
@@ -274,8 +488,12 @@ void SpeechBackend::stop() {
 SpeechManager::SpeechManager(SpeechBackend* backend) : backend_(backend) {}
 
 int64_t SpeechManager::estimateDurationMs(const std::string& utf8Text) {
-    // Matches fa::SpeechManager::estimateDurationMs: (len * 1000) / 15 + 300
-    return (static_cast<int64_t>(utf8Text.size()) * 1000) / 15 + 300;
+    // Count real UTF-8 codepoints (so Cyrillic, Arabic, CJK, etc. aren't inflated 2x-3x)
+    // and cap automatic blocking at kMaxBlockingDurationMs (4000 ms) so reading a long
+    // transcript (T) or help text (F1) never silences gameplay events for minutes.
+    size_t cp = SpeechBackend::countUtf8Codepoints(utf8Text);
+    int64_t est = (static_cast<int64_t>(cp) * 1000) / 15 + 300;
+    return std::min<int64_t>(est, kMaxBlockingDurationMs);
 }
 
 bool SpeechManager::isSpeaking(int64_t t) const {
